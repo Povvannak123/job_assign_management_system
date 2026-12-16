@@ -52,7 +52,7 @@ class Task extends Model
 
     public function comments()
     {
-        return $this->hasMany(TaskComment::class, 'task_id');
+        return $this->hasMany(TaskComment::class, 'task_id')->orderBy('id');
     }
 
     /** Daily, weekly, monthly, and quarterly checklist rows. */

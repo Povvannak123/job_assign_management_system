@@ -17,6 +17,26 @@ import { TASK_STATUSES, TASK_PRIORITIES } from '../../utils/constants'
 import { TEMPLATE_COLORS } from '../../utils/taskTemplates'
 import toast from 'react-hot-toast'
 
+const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/api\/v1\/?$/, '')
+const resolvePhotoUrl = (url) => {
+  if (!url) return null
+  const full = url.startsWith('http://') || url.startsWith('https://')
+    ? url
+    : `${BACKEND_URL}${url.startsWith('/') ? '' : '/'}${url}`
+  try {
+    const parsed = new URL(full)
+    parsed.pathname = parsed.pathname.split('/').map((seg) => encodeURIComponent(decodeURIComponent(seg))).join('/')
+    return parsed.toString()
+  } catch {
+    return full
+  }
+}
+
+const latestProof = (task) => {
+  const proofs = (task.comments || []).filter((item) => item.comment || item.photo_proof)
+  return proofs.length ? proofs[proofs.length - 1] : null
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const toYMD = (date) => {
   const d = new Date(date)
@@ -391,7 +411,8 @@ const TaskRow = ({ task, onEdit, onDelete, deleting }) => {
   const overdue = isOverdue(task.due_date, task.status)
   const status = statusOf(task)
   const priority = task.priority?.value ?? task.priority
-  const latest = task.comments?.[task.comments.length - 1]
+  const latest = latestProof(task)
+  const photoUrl = resolvePhotoUrl(latest?.photo_proof)
   const statusLabel = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' }[status] || 'Not started'
 
   return (
@@ -408,12 +429,18 @@ const TaskRow = ({ task, onEdit, onDelete, deleting }) => {
           {task.due_date ? ` · ${formatDate(task.due_date)}` : ''}
           {overdue ? ' · Overdue' : ''}
         </p>
-        {latest && (latest.comment || latest.photo_proof) && (
-          <p className="text-xs text-gray-500 mt-1 line-clamp-1">
-            {latest.user?.name ? <span className="text-gray-400">{latest.user.name}: </span> : null}
-            {latest.comment}
-            {latest.photo_proof ? ' · Photo' : ''}
-          </p>
+        {latest && (
+          <div className="mt-2 flex items-start gap-3">
+            {photoUrl && (
+              <a href={photoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                <img src={photoUrl} alt="Photo proof" className="h-16 w-16 rounded-lg object-cover border border-gray-200 bg-gray-50" />
+              </a>
+            )}
+            <p className="text-xs text-gray-600 leading-5 whitespace-pre-wrap">
+              {latest.user?.name ? <span className="text-gray-400">{latest.user.name}: </span> : null}
+              {latest.comment || (photoUrl ? 'Photo proof' : '')}
+            </p>
+          </div>
         )}
         {confirmDel && (
           <div className="mt-2 flex items-center gap-2">
