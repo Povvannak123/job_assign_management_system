@@ -21,13 +21,9 @@ export const getMyTasks = (params) => api.get('/my-tasks', { params })
 export const updateMyTaskStatus = (id, status) =>
   api.put(`/my-tasks/${id}/status`, { status })
 export const completeMyTask = (id, formData) =>
-  api.post(`/my-tasks/${id}/complete`, formData, {
-    headers: { 'Content-Type': undefined },
-  })
+  api.post(`/my-tasks/${id}/complete`, formData)
 export const addComment = (id, formData) =>
-  api.post(`/my-tasks/${id}/comment`, formData, {
-    headers: { 'Content-Type': undefined },
-  })
+  api.post(`/my-tasks/${id}/comment`, formData)
 
 // ── Daily Auto-Assign ─────────────────────────────────────────────────────────
 export const assignDailyTasks = (date) => api.post('/tasks/assign-daily', { date })

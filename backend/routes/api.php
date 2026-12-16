@@ -62,8 +62,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware('staff')->group(function () {
             Route::get('/my-tasks', [StaffTaskController::class, 'index']);
             Route::put('/my-tasks/{id}/status', [StaffTaskController::class, 'updateStatus']);
-            Route::post('/my-tasks/{id}/complete', [StaffTaskController::class, 'complete']);
-            Route::post('/my-tasks/{id}/comment', [CommentController::class, 'store']);
         });
+
+        // The assignee submits the proof. Role is checked in the controller
+        // against the task, so a photo upload is not rejected before it is saved.
+        Route::post('/my-tasks/{id}/complete', [StaffTaskController::class, 'complete']);
+        Route::post('/my-tasks/{id}/comment', [CommentController::class, 'store']);
     });
 });

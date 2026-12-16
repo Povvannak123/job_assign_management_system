@@ -77,7 +77,14 @@ class StaffTaskController extends Controller
 
         $task = Task::where('id', $id)
             ->where('assigned_to', $request->user()->id)
-            ->firstOrFail();
+            ->first();
+
+        if (!$task) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This task is not assigned to you.',
+            ], 403);
+        }
 
         if ($task->status === TaskStatus::COMPLETED) {
             return response()->json([

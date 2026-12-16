@@ -15,6 +15,10 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // Let the browser set the multipart boundary. A manual Content-Type drops the file.
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.headers?.setContentType) {
+    config.headers.setContentType(false)
+  }
   return config
 })
 

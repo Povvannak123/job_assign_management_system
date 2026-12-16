@@ -11,7 +11,9 @@ class StaffMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || $request->user()->role !== UserRole::STAFF) {
+        $role = $request->user()?->role;
+        $roleValue = $role instanceof UserRole ? $role->value : $role;
+        if ($roleValue !== UserRole::STAFF->value) {
             return response()->json([
                 'success' => false,
                 'message' => 'Forbidden. Staff access required.',
