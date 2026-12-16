@@ -113,7 +113,8 @@ class PerformanceController extends Controller
 
         $scorecards = $staff->map(function ($user) use ($tasks, $inWindow, $summarize, $start, $end, $prevStart, $prevEnd) {
             $own = $tasks->get($user->id, collect());
-            $current = $summarize($own->filter(fn ($task) => $inWindow($task, $start, $end)));
+            $currentRows = $own->filter(fn ($task) => $inWindow($task, $start, $end));
+            $current = $summarize($currentRows);
             $previous = $summarize($own->filter(fn ($task) => $inWindow($task, $prevStart, $prevEnd)));
             $trend = ($current['total'] > 0 || $previous['total'] > 0)
                 ? $current['rate'] - $previous['rate']
@@ -130,6 +131,17 @@ class PerformanceController extends Controller
                 'overdue' => $current['overdue'],
                 'rate' => $current['rate'],
                 'trend' => $trend,
+                'tasks' => $currentRows
+                    ->sortBy(fn ($task) => sprintf('%s-%05d', $task->due_date?->toDateString() ?? '9999-99-99', $task->id))
+                    ->values()
+                    ->map(fn ($task) => [
+                        'title' => $task->title,
+                        'status' => $task->status?->label() ?? 'Not Started',
+                        'priority' => $task->priority?->label() ?? '',
+                        'due_date' => $task->due_date?->toDateString(),
+                        'completed_at' => $task->completed_at?->format('Y-m-d H:i'),
+                        'result' => $this->taskResult($task),
+                    ]),
             ];
         })->values();
 
@@ -174,5 +186,24 @@ class PerformanceController extends Controller
                 ]),
             ],
         ]);
+    }
+
+    private function taskResult(Task $task): string
+    {
+        if ($task->status === TaskStatus::COMPLETED) {
+            $late = $task->completed_at
+                && $task->due_date
+                && $task->completed_at->copy()->startOfDay()->gt($task->due_date->copy()->endOfDay());
+
+            return $late ? 'Late' : 'On time';
+        }
+        if ($task->is_overdue) {
+            return 'Overdue';
+        }
+        if ($task->status === TaskStatus::IN_PROGRESS) {
+            return 'In progress';
+        }
+
+        return 'Not started';
     }
 }

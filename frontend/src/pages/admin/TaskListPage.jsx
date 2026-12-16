@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import * as XLSX from 'xlsx'
 import {
   getTasks, deleteTask, createTask, updateTask,
   assignDailyTasks,
@@ -2184,6 +2185,37 @@ const TaskListPage = () => {
     ? allTasks.filter((t) => t.assigned_to === selectedStaffId)
     : allTasks
 
+  const exportExcel = () => {
+    const rows = filteredTasks.map((task) => {
+      const parsed = parseTaskTitle(task.title, task.description)
+      const proof = latestProof(task)
+      const status = statusOf(task)
+      const priority = task.priority?.value ?? task.priority ?? ''
+      return {
+        Category: parsed.category || 'Other',
+        Task: task.title || '',
+        Description: task.description || '',
+        'Assigned to': task.assigned_user?.name || '',
+        Status: TASK_STATUSES.find((item) => item.value === status)?.label || status,
+        Priority: TASK_PRIORITIES.find((item) => item.value === priority)?.label || priority,
+        'Due date': task.due_date ? String(task.due_date).slice(0, 10) : '',
+        'Completed at': task.completed_at ? String(task.completed_at).replace('T', ' ').slice(0, 16) : '',
+        'Created by': task.creator?.name || '',
+        Comment: proof?.comment || '',
+        Overdue: isOverdue(task.due_date, status) ? 'Yes' : 'No',
+      }
+    })
+    const sheet = XLSX.utils.json_to_sheet(rows)
+    sheet['!cols'] = [
+      { wch: 12 }, { wch: 48 }, { wch: 36 }, { wch: 22 },
+      { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 18 },
+      { wch: 18 }, { wch: 28 }, { wch: 10 },
+    ]
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Tasks')
+    XLSX.writeFile(workbook, `tasks_${boardDate}.xlsx`)
+  }
+
   const handleStaffSelect = (staffId) => {
     setSelectedStaffId(staffId)
     if (staffId !== null) {
@@ -2226,6 +2258,9 @@ const TaskListPage = () => {
           </div>
 
           {/* Actions */}
+          <Button variant="success" onClick={exportExcel} disabled={loading || filteredTasks.length === 0}>
+            Export Excel
+          </Button>
           <button onClick={() => setShowBulkModal(true)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm hover:bg-gray-50">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

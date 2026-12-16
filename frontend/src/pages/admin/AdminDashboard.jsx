@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getDashboard } from '../../api/dashboardApi'
 import StatsCard from '../../components/dashboard/StatsCard'
 import StaffPerformanceTable from '../../components/dashboard/StaffPerformanceTable'
 import TaskSummaryChart from '../../components/dashboard/TaskSummaryChart'
 import TaskStatusBadge from '../../components/tasks/TaskStatusBadge'
 import TaskPriorityBadge from '../../components/tasks/TaskPriorityBadge'
+import Modal from '../../components/ui/Modal'
 import Spinner from '../../components/ui/Spinner'
-import { formatDate } from '../../utils/formatDate'
+import { formatDate, formatDateTime } from '../../utils/formatDate'
 
 const toYMD = (date) => {
   const d = new Date(date)
@@ -17,11 +18,29 @@ const formatLong = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-U
   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
 })
 
+const DETAIL_TITLES = {
+  all: 'Total tasks',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  overdue: 'Overdue',
+}
+
+const DetailField = ({ label, children }) => (
+  <div>
+    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{label}</p>
+    <div className="text-sm text-gray-800 mt-1">{children}</div>
+  </div>
+)
+
 const AdminDashboard = () => {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [date, setDate] = useState(() => toYMD(new Date()))
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detailQuery, setDetailQuery] = useState('')
+  const [detailStatus, setDetailStatus] = useState('all')
+  const [openTaskId, setOpenTaskId] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -38,6 +57,28 @@ const AdminDashboard = () => {
     const next = new Date(`${date}T00:00:00`)
     next.setDate(next.getDate() + days)
     setDate(toYMD(next))
+  }
+
+  const detailTasks = useMemo(() => {
+    const tasks = detailStatus === 'overdue'
+      ? (data?.overdue_tasks ?? [])
+      : (data?.today_tasks ?? [])
+    const query = detailQuery.trim().toLowerCase()
+    return tasks.filter((task) => {
+      if (detailStatus !== 'all' && detailStatus !== 'overdue' && task.status !== detailStatus) return false
+      if (!query) return true
+      const assignee = task.assigned_user?.name || ''
+      return [task.title, task.description, assignee].some((value) =>
+        String(value || '').toLowerCase().includes(query)
+      )
+    })
+  }, [data, detailQuery, detailStatus])
+
+  const openDetail = (status) => {
+    setDetailQuery('')
+    setDetailStatus(status)
+    setOpenTaskId(null)
+    setDetailOpen(true)
   }
 
   if (!data && loading) return <Spinner centered />
@@ -101,6 +142,7 @@ const AdminDashboard = () => {
           title="Total Tasks"
           value={(data?.total_tasks ?? 0).toLocaleString()}
           color="blue"
+          onClick={() => openDetail('all')}
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -111,6 +153,7 @@ const AdminDashboard = () => {
           title="Completed"
           value={(data?.completed ?? 0).toLocaleString()}
           color="green"
+          onClick={() => openDetail('completed')}
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -121,6 +164,7 @@ const AdminDashboard = () => {
           title="In Progress"
           value={(data?.in_progress ?? 0).toLocaleString()}
           color="yellow"
+          onClick={() => openDetail('in_progress')}
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -131,6 +175,7 @@ const AdminDashboard = () => {
           title="Overdue"
           value={(data?.overdue ?? 0).toLocaleString()}
           color="red"
+          onClick={() => openDetail('overdue')}
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -189,6 +234,83 @@ const AdminDashboard = () => {
           </div>
         )}
       </div>
+
+      <Modal
+        isOpen={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={`${DETAIL_TITLES[detailStatus] || 'Tasks'} · ${dateStr}`}
+        size="xl"
+      >
+        <div className="space-y-4">
+          <div className="relative">
+            <svg className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+            </svg>
+            <input
+              type="search"
+              value={detailQuery}
+              onChange={(e) => setDetailQuery(e.target.value)}
+              placeholder="Search title, description, or staff"
+              className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-gray-200 focus:bg-white"
+            />
+          </div>
+
+          <p className="text-xs text-gray-400">
+            {detailTasks.length.toLocaleString()} task{detailTasks.length === 1 ? '' : 's'}
+          </p>
+
+          {detailTasks.length === 0 ? (
+            <div className="py-12 text-center">
+              <p className="text-sm font-medium text-gray-700">No matching tasks</p>
+              <p className="text-xs text-gray-400 mt-1">Try a different search.</p>
+            </div>
+          ) : (
+            <div className="border border-gray-100 rounded-xl max-h-[58vh] overflow-y-auto">
+              {detailTasks.map((task) => {
+                const expanded = openTaskId === task.id
+                return (
+                  <div key={task.id} className={`border-b border-gray-100 last:border-b-0 ${expanded ? 'bg-gray-50' : 'bg-white'}`}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenTaskId(expanded ? null : task.id)}
+                      className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-gray-50 focus:outline-none"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-gray-900 text-sm truncate">{task.title}</p>
+                        <p className="text-xs text-gray-500 mt-1 truncate">
+                          {task.assigned_user?.name || 'Unassigned'} · Due {formatDate(task.due_date)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <TaskPriorityBadge priority={task.priority} />
+                        <TaskStatusBadge status={task.status} />
+                        <svg className={`w-4 h-4 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </button>
+                    {expanded && (
+                      <div className="px-4 pb-4">
+                        <div className="rounded-xl bg-white border border-gray-100 px-4 py-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="sm:col-span-2">
+                            <DetailField label="Description">
+                              <p className="whitespace-pre-wrap">{task.description || 'No description'}</p>
+                            </DetailField>
+                          </div>
+                          <DetailField label="Assigned to">{task.assigned_user?.name || 'Unassigned'}</DetailField>
+                          <DetailField label="Created by">{task.creator?.name || '—'}</DetailField>
+                          <DetailField label="Due date">{formatDate(task.due_date)}</DetailField>
+                          <DetailField label="Completed">{task.completed_at ? formatDateTime(task.completed_at) : 'Not completed'}</DetailField>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </Modal>
     </div>
   )
 }

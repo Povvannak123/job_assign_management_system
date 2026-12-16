@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import * as XLSX from 'xlsx'
 import { getUsers, deleteUser } from '../../api/userApi'
 import { useAuth } from '../../context/AuthContext'
 import Button from '../../components/ui/Button'
@@ -41,6 +42,28 @@ const StaffListPage = () => {
   }, [])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
+
+  const exportExcel = () => {
+    const rows = filteredUsers.map((user) => ({
+      'Staff ID': user.staff_id ? String(user.staff_id).padStart(5, '0') : '',
+      Name: user.name || '',
+      Phone: user.phone_number || '',
+      Position: user.position || '',
+      'Location / Row': user.location_row || '',
+      'Day Off': user.day_off || '',
+      Store: user.store_name || '',
+      Shift: user.shift || '',
+      Status: user.is_active ? 'Active' : 'Absent',
+    }))
+    const sheet = XLSX.utils.json_to_sheet(rows)
+    sheet['!cols'] = [
+      { wch: 12 }, { wch: 24 }, { wch: 16 }, { wch: 28 },
+      { wch: 16 }, { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 12 },
+    ]
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Staff')
+    XLSX.writeFile(workbook, 'staff.xlsx')
+  }
 
   const handleDelete = async () => {
     const removed = deleteTarget
@@ -93,6 +116,9 @@ const StaffListPage = () => {
               </button>
             )}
           </div>
+          <Button variant="success" onClick={exportExcel} disabled={loading || filteredUsers.length === 0}>
+            Export Excel
+          </Button>
           <Button onClick={() => navigate('/admin/staff/create')}>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />

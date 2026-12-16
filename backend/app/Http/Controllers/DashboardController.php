@@ -16,9 +16,11 @@ class DashboardController extends Controller
             'date' => 'nullable|date',
         ]);
 
-        $date = $request->filled('date')
-            ? $request->date('date')->toDateString()
-            : today()->toDateString();
+        $selected = $request->filled('date')
+            ? $request->date('date')->startOfDay()
+            : today();
+        $date = $selected->toDateString();
+        $previousDay = $selected->copy()->subDay()->toDateString();
         $isPast = $date < today()->toDateString();
 
         $tasks = Task::with(['assignedUser:id,name', 'creator:id,name'])
@@ -29,21 +31,30 @@ class DashboardController extends Controller
         $completed  = $tasks->where('status', TaskStatus::COMPLETED)->count();
         $inProgress = $tasks->where('status', TaskStatus::IN_PROGRESS)->count();
         $notStarted = $tasks->where('status', TaskStatus::NOT_STARTED)->count();
-        $overdue    = $isPast
-            ? $tasks->where('status', '!=', TaskStatus::COMPLETED)->count()
-            : 0;
+
+        // On a past day, unfinished tasks from that day are overdue.
+        // On today, the card shows unfinished tasks left from the day before.
+        $overdueTasks = $isPast
+            ? $tasks->where('status', '!=', TaskStatus::COMPLETED)->values()
+            : Task::with(['assignedUser:id,name', 'creator:id,name'])
+                ->whereDate('due_date', $previousDay)
+                ->where('status', '!=', TaskStatus::COMPLETED->value)
+                ->orderBy('id')
+                ->get();
+        $overdue = $overdueTasks->count();
+        $previousOverdueByStaff = $overdueTasks->countBy('assigned_to');
 
         $grouped = $tasks->groupBy('assigned_to');
         $staffSummary = User::where('role', UserRole::STAFF)
             ->orderBy('name')
             ->get(['id', 'name'])
-            ->map(function ($user) use ($grouped, $isPast) {
+            ->map(function ($user) use ($grouped, $isPast, $previousOverdueByStaff) {
                 $assigned = $grouped->get($user->id, collect());
                 $total = $assigned->count();
                 $completedCount = $assigned->where('status', TaskStatus::COMPLETED)->count();
                 $overdueCount = $isPast
                     ? $assigned->where('status', '!=', TaskStatus::COMPLETED)->count()
-                    : 0;
+                    : (int) ($previousOverdueByStaff[$user->id] ?? 0);
 
                 return [
                     'id'               => $user->id,
@@ -67,6 +78,7 @@ class DashboardController extends Controller
                 'not_started'   => $notStarted,
                 'overdue'       => $overdue,
                 'today_tasks'   => $tasks->values(),
+                'overdue_tasks' => $overdueTasks->values(),
                 'staff_summary' => $staffSummary,
             ],
         ]);

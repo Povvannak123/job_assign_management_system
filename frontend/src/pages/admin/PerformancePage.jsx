@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import Avatar from '../../components/ui/Avatar'
 import StatsCard from '../../components/dashboard/StatsCard'
@@ -328,6 +329,83 @@ const PerformancePage = () => {
   const scope = range === 'day' ? 'this day' : range === 'year' ? 'this year' : 'this month'
   const [trendTitle, trendSubtitle] = TREND_COPY[range]
 
+  const exportExcel = () => {
+    const summary = [{
+      Period: period || `${MONTHS[month - 1]} ${year}`,
+      Tasks: taskTotal,
+      Completed: completedTotal,
+      Late: lateTotal,
+      Overdue: overdueTotal,
+      'Completion rate': `${completionRate}%`,
+    }]
+
+    const scoreRows = ranked.map((row) => ({
+      Staff: row.name,
+      Position: row.position || '',
+      Tasks: row.total,
+      Completed: row.completed,
+      Late: row.late,
+      Overdue: row.overdue,
+      Completion: `${row.rate}%`,
+      Trend: row.trend ? `${row.trend > 0 ? '+' : ''}${row.trend}%` : '0%',
+    }))
+
+    const workbook = XLSX.utils.book_new()
+    const usedNames = new Set()
+    const addSheet = (rows, name, widths) => {
+      const sheet = XLSX.utils.aoa_to_sheet(rows)
+      sheet['!cols'] = widths
+      let base = String(name || 'Sheet').replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet'
+      let candidate = base
+      let n = 2
+      while (usedNames.has(candidate.toLowerCase())) {
+        const suffix = ` ${n}`
+        candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`
+        n += 1
+      }
+      usedNames.add(candidate.toLowerCase())
+      XLSX.utils.book_append_sheet(workbook, sheet, candidate)
+    }
+
+    addSheet(
+      [['Period', 'Tasks', 'Completed', 'Late', 'Overdue', 'Completion rate'], ...summary.map((row) => [row.Period, row.Tasks, row.Completed, row.Late, row.Overdue, row['Completion rate']])],
+      'Summary',
+      [{ wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 18 }],
+    )
+    addSheet(
+      [['Staff', 'Position', 'Tasks', 'Completed', 'Late', 'Overdue', 'Completion', 'Trend'], ...scoreRows.map((row) => [row.Staff, row.Position, row.Tasks, row.Completed, row.Late, row.Overdue, row.Completion, row.Trend])],
+      'Scorecards',
+      [{ wch: 24 }, { wch: 28 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 10 }],
+    )
+
+    ranked.forEach((row) => {
+      const tasks = row.tasks || []
+      addSheet([
+        ['Staff', row.name],
+        ['Position', row.position || ''],
+        ['Period', period || ''],
+        ['Tasks', row.total],
+        ['Completed', row.completed],
+        ['Late', row.late],
+        ['Overdue', row.overdue],
+        ['Completion', `${row.rate}%`],
+        [],
+        ['Task', 'Status', 'Priority', 'Due date', 'Completed at', 'Result'],
+        ...tasks.map((task) => [
+          task.title || '',
+          task.status || '',
+          task.priority || '',
+          task.due_date || '',
+          task.completed_at || '',
+          task.result || '',
+        ]),
+      ], row.name, [{ wch: 48 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 14 }])
+    })
+
+    const slug = (period || 'performance').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'performance'
+    XLSX.writeFile(workbook, `performance_${slug}.xlsx`)
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
@@ -360,6 +438,14 @@ const PerformancePage = () => {
             className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40"
           >
             Refresh
+          </button>
+          <button
+            type="button"
+            onClick={exportExcel}
+            disabled={loading || active.length === 0}
+            className="px-3 py-2 text-sm font-medium rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-40"
+          >
+            Export Excel
           </button>
         </div>
         <div className="lg:w-64">

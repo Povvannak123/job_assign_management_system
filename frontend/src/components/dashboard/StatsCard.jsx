@@ -31,11 +31,16 @@ const colorMap = {
   },
 }
 
-const StatsCard = ({ title, value, icon, color = 'blue', subtitle }) => {
+const StatsCard = ({ title, value, icon, color = 'blue', subtitle, onClick }) => {
   const c = colorMap[color] || colorMap.blue
+  const Tag = onClick ? 'button' : 'div'
 
   return (
-    <div className={`relative ${c.card} rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden`}>
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`relative w-full text-left ${c.card} rounded-2xl border shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden ${onClick ? 'cursor-pointer hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-300' : ''}`}
+    >
       <div className={`absolute top-0 left-0 w-1 h-full ${c.accent} rounded-l-2xl`} />
       <div className="pl-5 pr-5 pt-5 pb-4 flex items-start gap-4">
         <div className={`flex-shrink-0 ${c.iconWrap} p-3 rounded-xl`}>
@@ -45,9 +50,12 @@ const StatsCard = ({ title, value, icon, color = 'blue', subtitle }) => {
           <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider truncate">{title}</p>
           <p className={`text-3xl font-bold ${c.value} mt-1 leading-none`}>{value ?? '—'}</p>
           {subtitle && <p className="text-xs text-gray-400 mt-1.5">{subtitle}</p>}
+          {onClick && (
+            <p className="text-xs font-medium text-blue-600 mt-2">View details</p>
+          )}
         </div>
       </div>
-    </div>
+    </Tag>
   )
 }
 
