@@ -14,115 +14,163 @@ class PerformanceController extends Controller
     public function index(Request $request)
     {
         $request->validate([
-            'year'  => 'nullable|integer|min:2020|max:2099',
-            'month' => 'nullable|integer|min:1|max:12',
+            'period' => 'nullable|in:day,month,year',
+            'date'   => 'nullable|date_format:Y-m-d',
+            'year'   => 'nullable|integer|min:2020|max:2099',
+            'month'  => 'nullable|integer|min:1|max:12',
         ]);
 
-        $year  = $request->integer('year',  now()->year);
-        $month = $request->integer('month', now()->month);
+        $period = $request->input('period', 'month');
+        $year   = $request->integer('year', now()->year);
+        $month  = $request->integer('month', now()->month);
+        $date   = $request->input('date', now()->toDateString());
 
-        $start    = Carbon::create($year, $month, 1)->startOfMonth();
-        $end      = $start->copy()->endOfMonth();
-        $prevStart = $start->copy()->subMonth()->startOfMonth();
-        $prevEnd   = $prevStart->copy()->endOfMonth();
+        if ($period === 'day') {
+            $start = Carbon::parse($date)->startOfDay();
+            $end = $start->copy()->endOfDay();
+            $label = $start->format('l, j F Y');
+            $buckets = 7;
+        } elseif ($period === 'year') {
+            $start = Carbon::create($year, 1, 1)->startOfYear();
+            $end = $start->copy()->endOfYear();
+            $label = (string) $year;
+            $buckets = 4;
+        } else {
+            $start = Carbon::create($year, $month, 1)->startOfMonth();
+            $end = $start->copy()->endOfMonth();
+            $label = $start->format('F Y');
+            $buckets = 6;
+        }
+
+        $windows = [];
+        for ($i = $buckets - 1; $i >= 0; $i--) {
+            if ($period === 'day') {
+                $bucketStart = $start->copy()->subDays($i)->startOfDay();
+                $bucketEnd = $bucketStart->copy()->endOfDay();
+                $bucketLabel = $bucketStart->format('j M');
+            } elseif ($period === 'year') {
+                $bucketStart = $start->copy()->subYears($i)->startOfYear();
+                $bucketEnd = $bucketStart->copy()->endOfYear();
+                $bucketLabel = $bucketStart->format('Y');
+            } else {
+                $bucketStart = $start->copy()->subMonths($i)->startOfMonth();
+                $bucketEnd = $bucketStart->copy()->endOfMonth();
+                $bucketLabel = $bucketStart->format('M Y');
+            }
+            $windows[] = [$bucketStart, $bucketEnd, $bucketLabel];
+        }
+
+        $prevStart = $period === 'day'
+            ? $start->copy()->subDay()->startOfDay()
+            : ($period === 'year' ? $start->copy()->subYear()->startOfYear() : $start->copy()->subMonth()->startOfMonth());
+        $prevEnd = $period === 'day'
+            ? $prevStart->copy()->endOfDay()
+            : ($period === 'year' ? $prevStart->copy()->endOfYear() : $prevStart->copy()->endOfMonth());
+
+        $rangeStart = $windows[0][0]->lt($prevStart) ? $windows[0][0] : $prevStart;
 
         $staff = User::where('role', UserRole::STAFF)
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        // ── Scorecards for selected month ─────────────────────────────────
-        $scorecards = $staff->map(function ($user) use ($start, $end, $prevStart, $prevEnd) {
-            $tasks = Task::where('assigned_to', $user->id)
-                ->where(function ($q) use ($start, $end) {
-                    $q->whereBetween('due_date', [$start, $end])
-                      ->orWhereBetween('created_at', [$start, $end]);
-                })
-                ->get();
+        $tasks = Task::whereIn('assigned_to', $staff->pluck('id'))
+            ->where(function ($query) use ($rangeStart, $end) {
+                $query->whereBetween('due_date', [$rangeStart->toDateString(), $end->toDateString()])
+                    ->orWhereBetween('created_at', [$rangeStart, $end]);
+            })
+            ->get()
+            ->groupBy('assigned_to');
 
-            $total     = $tasks->count();
-            $completed = $tasks->where('status', TaskStatus::COMPLETED)->count();
+        $inWindow = function ($task, Carbon $from, Carbon $to) {
+            $due = $task->due_date;
+            $created = $task->created_at;
+            $dueIn = $due && $due->between($from->copy()->startOfDay(), $to->copy()->endOfDay());
+            $createdIn = $created && $created->between($from, $to);
 
-            $late = $tasks->filter(function ($t) {
-                return $t->status === TaskStatus::COMPLETED
-                    && $t->completed_at
-                    && $t->due_date
-                    && $t->completed_at->startOfDay()->gt($t->due_date->copy()->endOfDay());
+            return $dueIn || $createdIn;
+        };
+
+        $summarize = function ($rows) {
+            $total = $rows->count();
+            $completed = $rows->where('status', TaskStatus::COMPLETED)->count();
+            $late = $rows->filter(function ($task) {
+                return $task->status === TaskStatus::COMPLETED
+                    && $task->completed_at
+                    && $task->due_date
+                    && $task->completed_at->copy()->startOfDay()->gt($task->due_date->copy()->endOfDay());
             })->count();
-
-            $overdue = $tasks->filter(fn($t) => $t->is_overdue)->count();
-            $rate    = $total > 0 ? round(($completed / $total) * 100) : 0;
-
-            // Previous month for trend comparison
-            $prevTasks     = Task::where('assigned_to', $user->id)
-                ->where(function ($q) use ($prevStart, $prevEnd) {
-                    $q->whereBetween('due_date', [$prevStart, $prevEnd])
-                      ->orWhereBetween('created_at', [$prevStart, $prevEnd]);
-                })
-                ->get();
-            $prevTotal     = $prevTasks->count();
-            $prevCompleted = $prevTasks->where('status', TaskStatus::COMPLETED)->count();
-            $prevRate      = $prevTotal > 0 ? round(($prevCompleted / $prevTotal) * 100) : 0;
-            $trend         = ($total > 0 || $prevTotal > 0) ? ($rate - $prevRate) : null;
+            $overdue = $rows->filter(fn ($task) => $task->is_overdue)->count();
 
             return [
-                'id'         => $user->id,
-                'name'       => $user->name,
-                'position'   => $user->position,
+                'total' => $total,
+                'completed' => $completed,
+                'late' => $late,
+                'overdue' => $overdue,
+                'rate' => $total > 0 ? (int) round(($completed / $total) * 100) : 0,
+            ];
+        };
+
+        $scorecards = $staff->map(function ($user) use ($tasks, $inWindow, $summarize, $start, $end, $prevStart, $prevEnd) {
+            $own = $tasks->get($user->id, collect());
+            $current = $summarize($own->filter(fn ($task) => $inWindow($task, $start, $end)));
+            $previous = $summarize($own->filter(fn ($task) => $inWindow($task, $prevStart, $prevEnd)));
+            $trend = ($current['total'] > 0 || $previous['total'] > 0)
+                ? $current['rate'] - $previous['rate']
+                : null;
+
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'position' => $user->position,
                 'avatar_url' => $user->avatar_url,
-                'total'      => $total,
-                'completed'  => $completed,
-                'late'       => $late,
-                'overdue'    => $overdue,
-                'rate'       => $rate,
-                'trend'      => $trend,
+                'total' => $current['total'],
+                'completed' => $current['completed'],
+                'late' => $current['late'],
+                'overdue' => $current['overdue'],
+                'rate' => $current['rate'],
+                'trend' => $trend,
             ];
         })->values();
 
-        // ── Monthly trends (last 6 months up to and including selected) ───
-        $monthlyTrends = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $mStart = $start->copy()->subMonths($i)->startOfMonth();
-            $mEnd   = $mStart->copy()->endOfMonth();
+        $monthlyTrends = collect($windows)->map(function ($window) use ($staff, $tasks, $inWindow, $summarize) {
+            [$from, $to, $bucketLabel] = $window;
 
-            $staffRates = $staff->map(function ($user) use ($mStart, $mEnd) {
-                $tasks     = Task::where('assigned_to', $user->id)
-                    ->where(function ($q) use ($mStart, $mEnd) {
-                        $q->whereBetween('due_date', [$mStart, $mEnd])
-                          ->orWhereBetween('created_at', [$mStart, $mEnd]);
-                    })
-                    ->get();
-                $total     = $tasks->count();
-                $completed = $tasks->where('status', TaskStatus::COMPLETED)->count();
+            $staffRates = $staff->map(function ($user) use ($tasks, $inWindow, $summarize, $from, $to) {
+                $summary = $summarize(
+                    $tasks->get($user->id, collect())->filter(fn ($task) => $inWindow($task, $from, $to))
+                );
 
                 return [
-                    'id'        => $user->id,
-                    'rate'      => $total > 0 ? round(($completed / $total) * 100) : null,
-                    'total'     => $total,
-                    'completed' => $completed,
+                    'id' => $user->id,
+                    'rate' => $summary['total'] > 0 ? $summary['rate'] : null,
+                    'total' => $summary['total'],
+                    'completed' => $summary['completed'],
                 ];
             })->keyBy('id');
 
-            $monthlyTrends[] = [
-                'label' => $mStart->format('M Y'),
-                'month' => $mStart->month,
-                'year'  => $mStart->year,
+            return [
+                'label' => $bucketLabel,
+                'month' => $from->month,
+                'year' => $from->year,
                 'staff' => $staffRates,
             ];
-        }
+        })->values();
 
         return response()->json([
             'success' => true,
-            'data'    => [
-                'period'         => $start->format('M Y'),
-                'year'           => $year,
-                'month'          => $month,
-                'scorecards'     => $scorecards,
+            'data' => [
+                'period' => $label,
+                'range' => $period,
+                'date' => $period === 'day' ? $start->toDateString() : null,
+                'year' => $start->year,
+                'month' => $start->month,
+                'scorecards' => $scorecards,
                 'monthly_trends' => $monthlyTrends,
-                'staff_list'     => $staff->map(fn($u) => [
-                    'id'         => $u->id,
-                    'name'       => $u->name,
-                    'avatar_url' => $u->avatar_url,
+                'staff_list' => $staff->map(fn ($user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'avatar_url' => $user->avatar_url,
                 ]),
             ],
         ]);

@@ -11,21 +11,29 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         // Admin credentials can be overridden via environment variables:
-        //   ADMIN_STAFF_ID  — the staff ID used to log in  (default: 00001)
-        //   ADMIN_PASSWORD  — the initial admin password   (default: same as staff ID)
-        $adminStaffId = env('ADMIN_STAFF_ID', '00001');
-        $adminPassword = env('ADMIN_PASSWORD', $adminStaffId);
+        //   ADMIN_STAFF_ID  — the value used to log in  (default: admin)
+        //   ADMIN_PASSWORD  — the admin password        (default: qwer@2026)
+        $adminStaffId = env('ADMIN_STAFF_ID', 'admin');
+        $adminPassword = env('ADMIN_PASSWORD', 'qwer@2026');
 
-        User::updateOrCreate(
-            ['email' => 'admin@jobassign.com'],
-            [
-                'name'      => 'Admin User',
-                'staff_id'  => $adminStaffId,
-                'password'  => Hash::make($adminPassword),
-                'role'      => 'admin',
-                'is_active' => true,
-            ]
-        );
+        $admin = User::where('email', 'admin@jobassign.com')->first()
+            ?? User::where('role', 'admin')->orderBy('id')->first();
+
+        $adminData = [
+            'staff_id'  => $adminStaffId,
+            'name'      => 'Admin User',
+            'email'     => 'admin@jobassign.com',
+            'password'  => Hash::make($adminPassword),
+            'role'      => 'admin',
+            'is_active' => true,
+        ];
+
+        if ($admin) {
+            $admin->fill($adminData);
+            $admin->save();
+        } else {
+            User::create($adminData);
+        }
 
         $staffMembers = [
             ['name' => 'Alice Johnson',  'email' => 'staff1@jobassign.com',  'staff_id' => '00002'],
@@ -36,18 +44,21 @@ class UserSeeder extends Seeder
             ['name' => 'Staff Member',   'email' => 'staff03593@jobassign.com', 'staff_id' => '03593'],
         ];
 
-        foreach ($staffMembers as $staff) {
-            // Default password = staff ID (e.g. login 03593 / 03593)
-            User::updateOrCreate(
-                ['email' => $staff['email']],
-                [
-                    'name'      => $staff['name'],
-                    'staff_id'  => $staff['staff_id'],
-                    'password'  => Hash::make($staff['staff_id']),
-                    'role'      => 'staff',
-                    'is_active' => true,
-                ]
-            );
+        // Sample staff are created only on a fresh database.
+        // Someone the admin has deleted must not come back the next time the server starts.
+        if (!User::where('role', 'staff')->exists()) {
+            foreach ($staffMembers as $staff) {
+                User::firstOrCreate(
+                    ['staff_id' => $staff['staff_id']],
+                    [
+                        'name'      => $staff['name'],
+                        'email'     => $staff['email'],
+                        'password'  => Hash::make($staff['staff_id']),
+                        'role'      => 'staff',
+                        'is_active' => true,
+                    ]
+                );
+            }
         }
     }
 }

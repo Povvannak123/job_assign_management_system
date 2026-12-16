@@ -14,7 +14,7 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Spinner from '../../components/ui/Spinner'
 import { formatDate, isOverdue } from '../../utils/formatDate'
 import { TASK_STATUSES, TASK_PRIORITIES } from '../../utils/constants'
-import { TASK_TEMPLATES, TEMPLATE_COLORS } from '../../utils/taskTemplates'
+import { TEMPLATE_COLORS } from '../../utils/taskTemplates'
 import toast from 'react-hot-toast'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -68,9 +68,16 @@ const parseTaskTitle = (title, description) => {
   return { category: null, cleanTitle: title }
 }
 
-// Extract numeric sort position from "[Category] N. title" → N, fallback 9999
+const displayTitle = (task) => {
+  const { cleanTitle } = parseTaskTitle(task.title, task.description)
+  return String(cleanTitle || '').replace(/^\d+\.\s*/, '').trim()
+}
+
+const statusOf = (task) => task.status?.value ?? task.status ?? 'not_started'
+
+// Extract numeric sort position from "N. title" or "[Category] N. title"
 const extractSortNum = (title) => {
-  const m = (title || '').match(/^\[(?:Daily|Weekly|Monthly|Quarterly)\]\s*(\d+)\./)
+  const m = String(title || '').match(/(\d+)\./)
   return m ? parseInt(m[1], 10) : 9999
 }
 
@@ -379,68 +386,58 @@ const InlineAddTask = ({ staffId, dueDate, onAdded }) => {
 }
 
 // ─── Single Task Row ──────────────────────────────────────────────────────────
-const TaskRow = ({ task, num, onEdit, onDelete, deleting }) => {
+const TaskRow = ({ task, onEdit, onDelete, deleting }) => {
   const [confirmDel, setConfirmDel] = useState(false)
   const overdue = isOverdue(task.due_date, task.status)
-  const { cleanTitle } = parseTaskTitle(task.title, task.description)
-  const done = task.status === 'completed'
-
-  if (confirmDel) {
-    return (
-      <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-red-50 border border-red-200">
-        <span className="w-5 h-5 rounded-md bg-red-100 text-red-500 text-xs font-bold flex items-center justify-center flex-shrink-0">{num}</span>
-        <span className="flex-1 text-xs text-red-700 font-medium">Delete this task?</span>
-        <button onClick={() => onDelete(task.id)} disabled={deleting}
-          className="px-2.5 py-1 text-xs rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50">
-          {deleting ? '…' : 'Delete'}
-        </button>
-        <button onClick={() => setConfirmDel(false)} className="px-2.5 py-1 text-xs rounded-lg bg-white border border-gray-200 text-gray-600 hover:bg-gray-50">
-          Cancel
-        </button>
-      </div>
-    )
-  }
+  const status = statusOf(task)
+  const priority = task.priority?.value ?? task.priority
+  const latest = task.comments?.[task.comments.length - 1]
+  const statusLabel = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' }[status] || 'Not started'
 
   return (
-    <div className={`group flex items-start gap-3 px-3 py-2.5 rounded-xl transition-colors
-      ${done ? 'opacity-50' : ''}
-      ${overdue ? 'bg-red-50/60' : 'hover:bg-gray-50'}`}>
-
-      {/* Number badge */}
-      <span className={`mt-0.5 w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center flex-shrink-0
-        ${overdue ? 'bg-red-100 text-red-400' : 'bg-gray-100 text-gray-400'}`}>
-        {num}
-      </span>
-
-      {/* Priority dot */}
-      <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[task.priority] || 'bg-gray-300'}`} />
-
-      {/* Content */}
+    <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
       <div className="flex-1 min-w-0">
-        <p className={`text-sm leading-snug ${done ? 'line-through text-gray-400' : overdue ? 'text-red-700 font-medium' : 'text-gray-700'}`}>
-          {cleanTitle}
-        </p>
-        <div className="flex items-center gap-2 mt-1.5">
-          <TaskStatusBadge status={task.status} />
-          {overdue && <span className="text-xs text-red-500 font-semibold">Overdue</span>}
+        <div className="flex items-center gap-2 min-w-0">
+          <p className="font-medium text-gray-900 text-sm truncate">{displayTitle(task)}</p>
+          {priority === 'high' && (
+            <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-red-600">High</span>
+          )}
         </div>
+        <p className={`text-xs mt-0.5 ${overdue ? 'text-red-600' : 'text-gray-400'}`}>
+          {statusLabel}
+          {task.due_date ? ` · ${formatDate(task.due_date)}` : ''}
+          {overdue ? ' · Overdue' : ''}
+        </p>
+        {latest && (latest.comment || latest.photo_proof) && (
+          <p className="text-xs text-gray-500 mt-1 line-clamp-1">
+            {latest.user?.name ? <span className="text-gray-400">{latest.user.name}: </span> : null}
+            {latest.comment}
+            {latest.photo_proof ? ' · Photo' : ''}
+          </p>
+        )}
+        {confirmDel && (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="text-xs text-red-700">Delete this task?</span>
+            <button type="button" onClick={() => onDelete(task.id)} disabled={deleting} className="px-2 py-1 text-xs rounded-lg bg-red-600 text-white disabled:opacity-50">
+              {deleting ? '…' : 'Delete'}
+            </button>
+            <button type="button" onClick={() => setConfirmDel(false)} className="px-2 py-1 text-xs rounded-lg border border-gray-200 text-gray-600">
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
-
-      {/* Hover actions */}
-      <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 mt-0.5">
-        <button onClick={() => onEdit(task)}
-          className="w-7 h-7 rounded-lg hover:bg-blue-100 flex items-center justify-center text-gray-300 hover:text-blue-500 transition-colors">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-          </svg>
-        </button>
-        <button onClick={() => setConfirmDel(true)}
-          className="w-7 h-7 rounded-lg hover:bg-red-100 flex items-center justify-center text-gray-300 hover:text-red-500 transition-colors">
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-        </button>
-      </div>
+      {!confirmDel && (
+        <div className="flex items-center gap-2 shrink-0">
+          {status === 'completed' && <span className="text-xs font-medium text-green-700">Done</span>}
+          <button type="button" onClick={() => onEdit(task)} className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">
+            Edit
+          </button>
+          <button type="button" onClick={() => setConfirmDel(true)} className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-600 hover:bg-red-50 hover:text-red-600">
+            Delete
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -485,13 +482,11 @@ const CategorySection = ({ category, tasks, onEdit, onDelete, deletingId, collap
 }
 
 // ─── Staff Task Card ──────────────────────────────────────────────────────────
-const StaffTaskCard = ({ member, idx, tasks, dueDate, staff, onRefresh }) => {
+const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh }) => {
   const [editingTask, setEditingTask] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
-
-  const done = tasks.filter((t) => t.status === 'completed').length
-  const total = tasks.length
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0
+  const [statusTab, setStatusTab] = useState('')
+  const [sopTab, setSopTab] = useState('Daily')
 
   const handleDelete = async (id) => {
     setDeletingId(id)
@@ -506,136 +501,124 @@ const StaffTaskCard = ({ member, idx, tasks, dueDate, staff, onRefresh }) => {
     }
   }
 
-  // Group tasks by category, then sort each group by embedded numeric order
-  const grouped = {}
-  tasks.forEach((task) => {
-    const { category } = parseTaskTitle(task.title, task.description)
-    const key = category || 'Other'
-    if (!grouped[key]) grouped[key] = []
-    grouped[key].push(task)
-  })
-  Object.keys(grouped).forEach((key) => { grouped[key] = sortByOrder(grouped[key]) })
-  // Always show all 4 standard tabs + any "Other" bucket if present
-  const presentCategories = [...CATEGORY_ORDER, ...(grouped['Other']?.length ? ['Other'] : [])]
-  const [activeTab, setActiveTab] = useState('Daily')
-  const currentTab = activeTab
-  const tabTasks = grouped[currentTab] || []
-  const tabStyle = CATEGORY_STYLES[currentTab] || CATEGORY_STYLES.Daily
-  const tabDone = tabTasks.filter((t) => t.status === 'completed').length
+  const visible = statusTab ? tasks.filter((task) => statusOf(task) === statusTab) : tasks
+  const assignedTasks = visible
+    .filter((task) => !parseTaskTitle(task.title, task.description).category)
+    .sort((a, b) => displayTitle(a).localeCompare(displayTitle(b)))
+  const sopTasks = visible.filter((task) => parseTaskTitle(task.title, task.description).category)
+  const sopFiltered = sopTasks
+    .filter((task) => parseTaskTitle(task.title, task.description).category === sopTab)
+    .sort((a, b) => extractSortNum(a.title) - extractSortNum(b.title) || displayTitle(a).localeCompare(displayTitle(b)))
+
+  const done = tasks.filter((task) => statusOf(task) === 'completed').length
+  const rate = tasks.length ? Math.round((done / tasks.length) * 100) : 0
+  const counts = {
+    '': tasks.length,
+    not_started: tasks.filter((task) => statusOf(task) === 'not_started').length,
+    in_progress: tasks.filter((task) => statusOf(task) === 'in_progress').length,
+    completed: done,
+  }
+  const rowProps = { onEdit: setEditingTask, onDelete: handleDelete, deleting: false }
 
   return (
     <>
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
-        {/* Card Header */}
-        <div className="px-5 pt-5 pb-4 border-b border-gray-100">
-          <div className="flex items-center gap-4">
-            <div className={`w-12 h-12 rounded-xl ${avatarColor(idx)} flex items-center justify-center text-white text-base font-bold flex-shrink-0 shadow-sm`}>
-              {initials(member.name)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-base font-bold text-gray-800 truncate">{member.name}</p>
-              <p className="text-xs text-gray-400 truncate mt-0.5">{member.position || member.role || 'Staff'}</p>
-            </div>
-            <div className={`flex-shrink-0 min-w-[34px] h-7 px-2 rounded-full text-sm font-bold flex items-center justify-center
-              ${pct === 100 ? 'bg-green-100 text-green-700' : total > 0 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-400'}`}>
-              {total}
-            </div>
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">{member.name}</h2>
+            <p className="text-sm text-gray-500 mt-0.5">{member.position || 'Staff'}</p>
           </div>
-
-          {/* Progress bar */}
-          {total > 0 && (
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-                <span>{done}/{total} done</span>
-                <span className={pct === 100 ? 'text-green-600 font-bold' : 'font-semibold text-gray-500'}>{pct}%</span>
-              </div>
-              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${pct === 100 ? 'bg-green-500' : pct >= 50 ? 'bg-amber-400' : 'bg-red-500'}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
+          <div className="sm:w-56">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-xs font-medium text-gray-500">Completion</p>
+              <p className="text-sm font-semibold text-gray-900 tabular-nums">{rate}%</p>
             </div>
-          )}
+            <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+              <div className="h-full bg-gray-900 rounded-full" style={{ width: `${rate}%` }} />
+            </div>
+            <p className="text-xs text-gray-400 mt-1.5 tabular-nums">{done} of {tasks.length} due this day</p>
+          </div>
         </div>
 
-        {/* Category Tab Bar */}
-        {presentCategories.length > 0 && (
-          <div className="grid border-b border-gray-100 bg-gray-50" style={{ gridTemplateColumns: `repeat(${presentCategories.length}, 1fr)` }}>
-            {presentCategories.map((cat) => {
-              const s = CATEGORY_STYLES[cat] || CATEGORY_STYLES.Daily
-              const catCount = grouped[cat]?.length || 0
-              const catDone = (grouped[cat] || []).filter((t) => t.status === 'completed').length
-              const isActive = cat === currentTab
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setActiveTab(cat)}
-                  className={`relative flex flex-col items-center justify-center gap-1 py-3.5 px-2 transition-all
-                    ${isActive ? 'bg-white shadow-sm' : 'hover:bg-gray-100/80'}`}
-                >
-                  {/* Active indicator */}
-                  {isActive && <span className={`absolute top-0 left-2 right-2 h-0.5 rounded-b-full ${s.dot}`} />}
-                  <span className={`w-2.5 h-2.5 rounded-full transition-all ${isActive ? s.dot : 'bg-gray-300'}`} />
-                  <span className={`text-[11px] font-bold uppercase tracking-wide transition-colors
-                    ${isActive ? s.text : 'text-gray-400'}`}>
-                    {cat}
-                  </span>
-                  <span className={`text-[10px] font-semibold transition-colors ${isActive ? s.text + ' opacity-75' : 'text-gray-300'}`}>
-                    {catDone}/{catCount}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <div className="flex gap-1 overflow-x-auto">
+          {[
+            { label: 'All', value: '' },
+            { label: 'Not started', value: 'not_started' },
+            { label: 'In progress', value: 'in_progress' },
+            { label: 'Completed', value: 'completed' },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              onClick={() => setStatusTab(tab.value)}
+              className={`px-3 py-1.5 rounded-lg text-sm whitespace-nowrap ${
+                statusTab === tab.value ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {tab.label}
+              <span className={`ml-1.5 tabular-nums ${statusTab === tab.value ? 'text-white/70' : 'text-gray-400'}`}>{counts[tab.value]}</span>
+            </button>
+          ))}
+        </div>
 
-        {/* Active tab task list */}
-        <div className="flex-1 overflow-y-auto max-h-[420px] px-4 py-3">
-          {tasks.length === 0 ? (
-            <div className="py-10 text-center text-gray-300 text-sm">
-              <svg className="w-10 h-10 mx-auto mb-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
-              </svg>
-              No tasks assigned
-            </div>
-          ) : tabTasks.length === 0 ? (
-            <div className="py-10 text-center">
-              <span className={`inline-block w-8 h-8 rounded-full mb-2 ${tabStyle.dot} opacity-20`} />
-              <p className="text-sm text-gray-400 font-medium">No {currentTab} tasks today</p>
-              <p className="text-xs text-gray-300 mt-1">
-                {currentTab === 'Weekly' ? 'Auto-assigned every Monday' :
-                 currentTab === 'Monthly' ? 'Auto-assigned on the 1st' :
-                 currentTab === 'Quarterly' ? 'Auto-assigned Jan/Apr/Jul/Oct' : ''}
-              </p>
-            </div>
-          ) : (
-            <div>
-              {/* Section label */}
-              <div className={`flex items-center gap-2 px-3 py-2 rounded-xl mb-3 border ${tabStyle.bg} ${tabStyle.border}`}>
-                <span className={`w-2.5 h-2.5 rounded-full ${tabStyle.dot}`} />
-                <span className={`text-xs font-bold uppercase tracking-wider flex-1 ${tabStyle.text}`}>{currentTab} Tasks</span>
-                <span className={`text-[11px] font-semibold ${tabStyle.text} opacity-60`}>{tabDone}/{tabTasks.length} done</span>
+        <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-5 items-start">
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">Assigned</h3>
+                <p className="text-xs text-gray-400 mt-0.5">Given directly</p>
               </div>
-              <div className="space-y-1">
-                {tabTasks.map((task, i) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    num={i + 1}
-                    onEdit={setEditingTask}
-                    onDelete={handleDelete}
-                    deleting={deletingId === task.id}
-                  />
+              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
+            </div>
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
+              {assignedTasks.length === 0
+                ? <p className="px-4 py-10 text-center text-sm text-gray-400">No assigned tasks</p>
+                : assignedTasks.map((task) => (
+                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} />
                 ))}
+            </div>
+          </section>
+
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 pt-3 border-b border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900">Routine</h3>
+                  <p className="text-xs text-gray-400 mt-0.5">Daily, weekly, monthly, and quarterly work</p>
+                </div>
+                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{sopFiltered.length}</span>
+              </div>
+              <div className="flex gap-4 mt-3 overflow-x-auto">
+                {CATEGORY_ORDER.map((cat) => {
+                  const count = sopTasks.filter((task) => parseTaskTitle(task.title, task.description).category === cat).length
+                  const active = sopTab === cat
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSopTab(cat)}
+                      className={`pb-2.5 text-sm whitespace-nowrap border-b-2 ${
+                        active ? 'border-gray-900 text-gray-900 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'
+                      }`}
+                    >
+                      {cat}
+                      <span className="ml-1.5 text-xs text-gray-400 tabular-nums">{count}</span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
-          )}
-        </div>
-
-        {/* Add Task */}
-        <div className="px-3 pb-3 pt-2 border-t border-gray-50">
-          <InlineAddTask staffId={member.id} dueDate={dueDate} onAdded={onRefresh} />
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
+              {sopFiltered.length === 0
+                ? <p className="px-4 py-10 text-center text-sm text-gray-400">No {sopTab.toLowerCase()} tasks</p>
+                : sopFiltered.map((task) => (
+                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} />
+                ))}
+            </div>
+            <div className="px-4 py-3 border-t border-gray-100">
+              <InlineAddTask staffId={member.id} dueDate={dueDate} onAdded={onRefresh} />
+            </div>
+          </section>
         </div>
       </div>
 
@@ -702,8 +685,7 @@ const TemplateEditorModal = ({ staffId, staffName, onClose }) => {
 }
 
 // ─── Staff Sidebar Panel ──────────────────────────────────────────────────────
-const StaffSidebarPanel = ({ staff, allTasks, selectedStaffId, onSelect, boardDate, onAutoAssign, autoAssigning, onTaskAdded }) => {
-  const [editingStaff, setEditingStaff] = useState(null) // { id, name }
+const StaffSidebarPanel = ({ staff, selectedStaffId, onSelect, boardDate, onAutoAssign, autoAssigning, onTaskAdded }) => {
   const [staffSearch, setStaffSearch] = useState('')
   const [quickOpen, setQuickOpen] = useState(false)
   const [quickTitle, setQuickTitle] = useState('')
@@ -756,17 +738,6 @@ const StaffSidebarPanel = ({ staff, allTasks, selectedStaffId, onSelect, boardDa
     }
   }
 
-  // Build per-staff stats from currently loaded tasks (already filtered by boardDate)
-  const statsByStaff = {}
-  allTasks.forEach((t) => {
-    if (!t.assigned_to) return
-    if (!statsByStaff[t.assigned_to]) statsByStaff[t.assigned_to] = { total: 0, done: 0 }
-    statsByStaff[t.assigned_to].total++
-    if (t.status === 'completed') statsByStaff[t.assigned_to].done++
-  })
-
-  const totalAll = allTasks.length
-  const doneAll  = allTasks.filter(t => t.status === 'completed').length
   const today    = toYMD(new Date())
   const isToday  = boardDate === today
 
@@ -957,139 +928,40 @@ const StaffSidebarPanel = ({ staff, allTasks, selectedStaffId, onSelect, boardDa
       </div>
 
       <div className="overflow-y-auto flex-1">
-        {/* All Staff option */}
         <button
           onClick={() => onSelect(null)}
-          className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors border-b border-gray-50 ${
+          className={`w-full px-4 py-2.5 text-left text-sm border-b border-gray-50 transition-colors ${
             selectedStaffId === null
-              ? 'bg-red-50 border-l-4 border-l-red-500'
-              : 'hover:bg-gray-50 border-l-4 border-l-transparent'
+              ? 'bg-red-50 text-red-700 font-semibold border-l-4 border-l-red-500'
+              : 'text-gray-600 hover:bg-gray-50 border-l-4 border-l-transparent'
           }`}
         >
-          <div className="w-8 h-8 rounded-lg bg-gray-200 flex items-center justify-center flex-shrink-0">
-            <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className={`text-xs font-semibold truncate ${selectedStaffId === null ? 'text-red-700' : 'text-gray-700'}`}>All Staff</p>
-            {totalAll > 0 ? (
-              <div className="mt-1">
-                <div className="flex items-center justify-between mb-0.5">
-                  <span className="text-[10px] text-gray-400">{doneAll}/{totalAll} done</span>
-                  <span className="text-[10px] font-bold text-gray-500">{Math.round(doneAll / totalAll * 100)}%</span>
-                </div>
-                <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-red-400 rounded-full transition-all" style={{ width: `${Math.round(doneAll / totalAll * 100)}%` }} />
-                </div>
-              </div>
-            ) : (
-              <p className="text-[10px] text-gray-400">No tasks today</p>
-            )}
-          </div>
+          All Staff
         </button>
 
-        {/* Individual staff */}
         {filteredStaff.length === 0 && (
           <div className="px-4 py-6 text-center">
             <p className="text-xs text-gray-400">No staff match <span className="font-semibold">"{staffSearch}"</span></p>
             <button onClick={() => setStaffSearch('')} className="mt-1.5 text-[11px] text-indigo-500 hover:underline">Clear search</button>
           </div>
         )}
-        {filteredStaff.map((member, idx) => {
+        {filteredStaff.map((member) => {
           const isSelected = selectedStaffId === member.id
-          const stats = statsByStaff[member.id] || { total: 0, done: 0 }
-          const pct = stats.total > 0 ? Math.round(stats.done / stats.total * 100) : 0
-          const allDone = stats.total > 0 && stats.done === stats.total
-
           return (
-            <div key={member.id}
-              className={`group flex items-start gap-2.5 px-3 py-2.5 border-b border-gray-50 transition-colors ${
-                isSelected ? 'bg-red-50 border-l-4 border-l-red-500' : 'hover:bg-gray-50 border-l-4 border-l-transparent'
-              }`}>
-
-              {/* Avatar — click to select staff */}
-              <button onClick={() => onSelect(member.id)} className="flex items-start gap-2.5 flex-1 min-w-0 text-left">
-                <div className="relative flex-shrink-0 mt-0.5">
-                  <div className={`w-8 h-8 rounded-lg ${avatarColor(idx)} flex items-center justify-center text-white text-[10px] font-bold`}>
-                    {initials(member.name)}
-                  </div>
-                  {allDone && (
-                    <div className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full flex items-center justify-center border border-white">
-                      <svg className="w-2 h-2 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <p className={`text-xs font-semibold truncate ${isSelected ? 'text-red-700' : 'text-gray-700'}`}>{member.name}</p>
-                    {stats.total > 0 && (
-                      <span className={`flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                        allDone ? 'bg-emerald-100 text-emerald-700' :
-                        pct >= 50 ? 'bg-blue-100 text-blue-700' :
-                        'bg-gray-100 text-gray-500'
-                      }`}>
-                        {stats.done}/{stats.total}
-                      </span>
-                    )}
-                  </div>
-                  {stats.total > 0 ? (
-                    <div className="mt-1">
-                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div className={`h-full rounded-full transition-all ${allDone ? 'bg-emerald-500' : pct >= 50 ? 'bg-blue-400' : 'bg-orange-400'}`}
-                          style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-[10px] text-gray-300 mt-0.5">No tasks</p>
-                  )}
-                </div>
-              </button>
-
-              {/* Edit button — visible on hover */}
-              <button
-                onClick={() => setEditingStaff({ id: member.id, name: member.name })}
-                title="Edit SOP template"
-                className="flex-shrink-0 mt-0.5 w-6 h-6 rounded-md flex items-center justify-center text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 opacity-0 group-hover:opacity-100 transition-all"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-            </div>
+            <button
+              key={member.id}
+              onClick={() => onSelect(member.id)}
+              className={`w-full px-4 py-2.5 text-left text-sm border-b border-gray-50 transition-colors truncate ${
+                isSelected
+                  ? 'bg-red-50 text-red-700 font-semibold border-l-4 border-l-red-500'
+                  : 'text-gray-800 hover:bg-gray-50 border-l-4 border-l-transparent'
+              }`}
+            >
+              {member.name}
+            </button>
           )
         })}
       </div>
-
-      {/* Template editor modal */}
-      {editingStaff && (
-        <TemplateEditorModal
-          staffId={editingStaff.id}
-          staffName={editingStaff.name}
-          onClose={() => setEditingStaff(null)}
-        />
-      )}
-
-      {/* Footer summary */}
-      {totalAll > 0 && (
-        <div className="px-4 py-2.5 border-t border-gray-100 bg-gray-50">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-gray-500 font-medium">{doneAll} of {totalAll} done</span>
-            <span className={`font-bold ${doneAll === totalAll ? 'text-emerald-600' : 'text-gray-600'}`}>
-              {Math.round(doneAll / totalAll * 100)}%
-            </span>
-          </div>
-          <div className="mt-1.5 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${doneAll === totalAll ? 'bg-emerald-500' : 'bg-red-400'}`}
-              style={{ width: `${Math.round(doneAll / totalAll * 100)}%` }}
-            />
-          </div>
-        </div>
-      )}
     </aside>
   )
 }
@@ -1129,102 +1001,59 @@ const DailyBoardView = ({ staff, filteredStaff, allTasks, initialLoading, refres
   const totalDone = displayTasks.filter((t) => t.status === 'completed').length
   const totalOverdue = displayTasks.filter((t) => isOverdue(t.due_date, t.status)).length
 
+  const dayRate = totalTasks ? Math.round((totalDone / totalTasks) * 100) : 0
+
   return (
     <div className="space-y-4">
-      {/* Selected Staff Banner */}
-      {selectedStaffMember && (
-        <div className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-xl">
-          <div className={`w-10 h-10 rounded-xl ${avatarColor(displayStaff.findIndex(s => s.id === selectedStaffMember.id))} flex items-center justify-center text-white text-sm font-bold flex-shrink-0`}>
-            {initials(selectedStaffMember.name)}
-          </div>
-          <div>
-            <p className="text-sm font-bold text-red-800">{selectedStaffMember.name}</p>
-            <p className="text-xs text-red-500">{selectedStaffMember.position || selectedStaffMember.role || 'Staff'} · Store 221</p>
-          </div>
-          <span className="ml-auto px-2.5 py-1 bg-red-100 text-red-700 text-xs font-semibold rounded-full">
-            Viewing individual tasks
-          </span>
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div>
+          <p className="text-sm text-gray-500">{formatDay(selectedDate)}</p>
+          {refreshing && <p className="text-xs text-gray-400 mt-1">Updating…</p>}
         </div>
-      )}
-
-      {/* Date Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-center gap-2">
-          <button onClick={() => handleDateChange(shiftDate(selectedDate, -1))}
-            className="w-8 h-8 rounded-lg border border-gray-200 hover:bg-gray-50 flex items-center justify-center text-gray-500 transition-colors">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-xl border border-gray-200 shadow-sm">
-            <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="text-sm font-semibold text-gray-800 bg-transparent focus:outline-none cursor-pointer"
-            />
-          </div>
-          <button onClick={() => handleDateChange(shiftDate(selectedDate, 1))}
-            className="w-8 h-8 rounded-lg border border-gray-200 hover:bg-gray-50 flex items-center justify-center text-gray-500 transition-colors">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
+          <button type="button" onClick={() => handleDateChange(shiftDate(selectedDate, -1))} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Prev</button>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => e.target.value && handleDateChange(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+          />
+          <button type="button" onClick={() => handleDateChange(shiftDate(selectedDate, 1))} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Next</button>
           {!isToday && (
-            <button onClick={() => handleDateChange(today)}
-              className="px-3 py-1.5 text-xs rounded-lg bg-red-50 text-red-600 font-semibold border border-red-200 hover:bg-red-100 transition-colors">
-              Today
-            </button>
+            <button type="button" onClick={() => handleDateChange(today)} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
           )}
         </div>
-
-        <div className="flex items-center gap-1.5 text-sm text-gray-500">
-          <span className="font-semibold text-gray-700">{formatDay(selectedDate)}</span>
-          {isToday && <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-bold rounded-full">Today</span>}
-          {/* Subtle refresh spinner — board cards stay mounted */}
-          {refreshing && (
-            <span className="w-3.5 h-3.5 border-2 border-gray-300 border-t-red-500 rounded-full animate-spin ml-1" />
-          )}
-        </div>
-
-        {/* Day summary stats */}
-        <div className="sm:ml-auto flex items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs text-gray-500">
-            <span className="w-2 h-2 rounded-full bg-gray-400" />
-            {totalTasks} tasks
+        <div className="lg:w-64">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-xs font-medium text-gray-500">Completion</p>
+            <p className="text-sm font-semibold text-gray-900 tabular-nums">{dayRate}%</p>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-green-600">
-            <span className="w-2 h-2 rounded-full bg-green-500" />
-            {totalDone} done
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div className="h-full bg-gray-900 rounded-full" style={{ width: `${dayRate}%` }} />
           </div>
-          {totalOverdue > 0 && (
-            <div className="flex items-center gap-1.5 text-xs text-red-600">
-              <span className="w-2 h-2 rounded-full bg-red-500" />
-              {totalOverdue} overdue
-            </div>
-          )}
+          <p className="text-xs text-gray-400 mt-1.5 tabular-nums">
+            {totalDone} of {totalTasks} due this day{totalOverdue > 0 ? ` · ${totalOverdue} overdue` : ''}
+          </p>
         </div>
       </div>
 
-      {/* Board Grid — only show spinner on initial load, not on silent refresh */}
+      {/* Tasks appear only after a staff member is chosen. All Staff stays empty. */}
       {initialLoading ? (
         <Spinner centered />
+      ) : !selectedStaffMember ? (
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-16 text-center">
+          <p className="text-sm font-semibold text-gray-700">Select a staff member</p>
+          <p className="text-sm text-gray-400 mt-1">Choose a name on the left to see that person's tasks.</p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-          {displayStaff.map((member, idx) => (
-            <StaffTaskCard
-              key={member.id}
-              member={member}
-              idx={idx}
-              tasks={tasksByStaff[member.id] || []}
-              dueDate={selectedDate}
-              staff={staff}
-              onRefresh={onSilentRefresh}
-            />
-          ))}
+        <div>
+          <StaffTaskCard
+            member={selectedStaffMember}
+            tasks={tasksByStaff[selectedStaffMember.id] || []}
+            dueDate={selectedDate}
+            staff={staff}
+            onRefresh={onSilentRefresh}
+          />
         </div>
       )}
     </div>
@@ -1504,6 +1333,8 @@ const TemplateEditor = ({ staffId, staffName, checkedIds, onToggle, onSelectAll,
 const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
   const [step, setStep] = useState(1)
   const [templateMode, setTemplateMode] = useState('staff')
+  const [positionTemplates, setPositionTemplates] = useState([])
+  const [positionLoading, setPositionLoading] = useState(false)
   const [selectedPositionTemplate, setSelectedPositionTemplate] = useState(null)
   const [selectedStaffId, setSelectedStaffId] = useState(null)
   const [selectedStaffName, setSelectedStaffName] = useState('')
@@ -1514,6 +1345,10 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
   const [loading, setLoading] = useState(false)
   // For position template (keep original behaviour)
   const [checkedTasks, setCheckedTasks] = useState({})
+  const [draftPosition, setDraftPosition] = useState('')
+  const [draftTasks, setDraftTasks] = useState([])
+  const [draftTitle, setDraftTitle] = useState('')
+  const [draftCategory, setDraftCategory] = useState('daily')
 
   // DB staff list for "By Staff" cards
   const [dbStaff, setDbStaff] = useState([])
@@ -1527,6 +1362,60 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
       getTemplateStaff().then(r => setDbStaff(r.data.data || [])).catch(() => {}).finally(() => setDbStaffLoading(false))
     }
   }, [isOpen, templateMode])
+
+  useEffect(() => {
+    if (!isOpen || templateMode !== 'position' || step !== 1) return
+    let cancelled = false
+    setPositionLoading(true)
+    ;(async () => {
+      try {
+        const staffRes = await getTemplateStaff()
+        const people = (staffRes.data.data || []).filter((s) => s.position)
+        const loaded = await Promise.all(people.map(async (person) => {
+          try {
+            const res = await getStaffTemplate(person.id)
+            return { person, items: res.data.data || [] }
+          } catch {
+            return { person, items: [] }
+          }
+        }))
+        if (cancelled) return
+        const colors = ['blue', 'green', 'yellow', 'orange', 'purple', 'red', 'teal', 'pink', 'gray']
+        const icon = 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'
+        const groups = new Map()
+        loaded.forEach(({ person, items }) => {
+          if (!groups.has(person.position)) {
+            groups.set(person.position, { position: person.position, seen: new Set(), daily: [], tasks: [] })
+          }
+          const group = groups.get(person.position)
+          items.forEach((item) => {
+            const key = `${item.category}|${String(item.title).trim().toLowerCase()}`
+            if (group.seen.has(key)) return
+            group.seen.add(key)
+            if (item.category === 'daily') group.daily.push(item.title)
+            else group.tasks.push(item.title)
+          })
+        })
+        setPositionTemplates(
+          [...groups.values()]
+            .filter((group) => group.daily.length || group.tasks.length)
+            .sort((a, b) => a.position.localeCompare(b.position))
+            .map((group, index) => ({
+              position: group.position,
+              color: colors[index % colors.length],
+              icon,
+              daily: group.daily,
+              tasks: group.tasks,
+            }))
+        )
+      } catch {
+        if (!cancelled) setPositionTemplates([])
+      } finally {
+        if (!cancelled) setPositionLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [isOpen, templateMode, step])
 
   // Whenever items for selected staff change, build a local copy for "select all"
   const loadTemplateItems = useCallback(async (sid) => {
@@ -1544,6 +1433,56 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
     setStep(1); setSelectedPositionTemplate(null); setSelectedStaffId(null); setSelectedStaffName('')
     setDueDate(toYMD(new Date())); setPriority('medium'); setAssignTo('')
     setCheckedIds(new Set()); setCheckedTasks({}); setTemplateItems([])
+    setDraftPosition(''); setDraftTasks([]); setDraftTitle(''); setDraftCategory('daily')
+  }
+
+  const addDraftTask = () => {
+    const title = draftTitle.trim()
+    if (!title) return
+    setDraftTasks((list) => [...list, { key: `${Date.now()}-${list.length}`, title, category: draftCategory }])
+    setDraftTitle('')
+  }
+
+  const positionOptions = [...new Set(staff.map((s) => s.position).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const staffInPosition = staff.filter((s) => s.position === draftPosition)
+
+  const handleCreateTemplate = async () => {
+    if (!draftPosition) { toast.error('Choose a position.'); return }
+    if (!staffInPosition.length) { toast.error('No staff are assigned to that position.'); return }
+    if (!draftTasks.length) { toast.error('Add at least one task to the template.'); return }
+    setLoading(true)
+    try {
+      for (const member of staffInPosition) {
+        for (const item of draftTasks) {
+          await addTemplateItem(member.id, { title: item.title, category: item.category })
+        }
+      }
+      await Promise.all(staffInPosition.flatMap((member) =>
+        draftTasks.map((item, idx) => {
+          const category = item.category.charAt(0).toUpperCase() + item.category.slice(1)
+          return createTask({
+            title: `${idx + 1}. ${item.title}`,
+            description: `[${category}]`,
+            assigned_to: member.id,
+            due_date: dueDate,
+            priority,
+          })
+        })
+      ))
+      const taskCount = draftTasks.length * staffInPosition.length
+      toast.success(`Template saved. ${taskCount} task${taskCount === 1 ? '' : 's'} created for ${draftPosition}.`)
+      onSuccess()
+      setDraftPosition('')
+      setDraftTasks([])
+      setDraftTitle('')
+      setDraftCategory('daily')
+      setTemplateMode('position')
+      setStep(1)
+    } catch {
+      toast.error('Failed to create the template tasks.')
+    } finally {
+      setLoading(false)
+    }
   }
   const handleClose = () => { reset(); onClose() }
 
@@ -1616,7 +1555,9 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
 
   if (!isOpen) return null
 
-  const stepLabel = step === 1
+  const stepLabel = step === 'create'
+    ? 'Create a template and assign its tasks'
+    : step === 1
     ? `Step 1: Select ${templateMode === 'staff' ? 'staff member' : 'position'}`
     : templateMode === 'staff' ? `Editing template · ${selectedStaffName}` : `Step 2: Configure · ${selectedPositionTemplate?.position}`
 
@@ -1648,7 +1589,7 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
         {/* Step 1 */}
         {step === 1 && (
           <div className="flex flex-col overflow-hidden flex-1">
-            <div className="px-6 pt-4 pb-3 border-b border-gray-100 flex-shrink-0">
+            <div className="px-6 pt-4 pb-3 border-b border-gray-100 flex-shrink-0 flex items-center gap-3">
               <div className="inline-flex items-center bg-gray-100 rounded-xl p-1">
                 <button onClick={() => setTemplateMode('staff')}
                   className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${templateMode === 'staff' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -1659,6 +1600,15 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
                   By Position
                 </button>
               </div>
+              <button
+                onClick={() => setStep('create')}
+                className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-900 text-white text-xs font-semibold hover:bg-gray-800"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+                Create template
+              </button>
             </div>
 
             {/* By Staff grid from DB */}
@@ -1689,26 +1639,115 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
             {/* By Position grid */}
             {templateMode === 'position' && (
               <div className="p-6 overflow-y-auto flex-1">
-                <p className="text-sm text-gray-500 mb-4">Choose a position to load its SOP task list:</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {TASK_TEMPLATES.map((t) => {
-                    const c = TEMPLATE_COLORS[t.color] || TEMPLATE_COLORS.gray
-                    return (
-                      <button key={t.position} onClick={() => pickPositionTemplate(t)}
-                        className={`text-left p-4 rounded-xl border-2 hover:shadow-md transition-all ${c.border} ${c.bg}`}>
-                        <div className="w-8 h-8 rounded-lg mb-3 flex items-center justify-center opacity-80">
-                          <svg className={`w-4 h-4 ${c.text}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={t.icon} />
-                          </svg>
-                        </div>
-                        <p className={`text-sm font-semibold ${c.text}`}>{t.position}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">{t.daily.length} daily · {t.tasks.length} periodic</p>
-                      </button>
-                    )
-                  })}
-                </div>
+                <p className="text-sm text-gray-500 mb-4">Templates you created, grouped by position:</p>
+                {positionLoading ? <Spinner centered /> : positionTemplates.length === 0 ? (
+                  <p className="text-center text-gray-400 py-8">No position templates yet. Create one and it will show up here.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {positionTemplates.map((t) => {
+                      const c = TEMPLATE_COLORS[t.color] || TEMPLATE_COLORS.gray
+                      return (
+                        <button key={t.position} onClick={() => pickPositionTemplate(t)}
+                          className={`text-left p-4 rounded-xl border-2 hover:shadow-md transition-all ${c.border} ${c.bg}`}>
+                          <div className="w-8 h-8 rounded-lg mb-3 flex items-center justify-center opacity-80">
+                            <svg className={`w-4 h-4 ${c.text}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={t.icon} />
+                            </svg>
+                          </div>
+                          <p className={`text-sm font-semibold ${c.text}`}>{t.position}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">{t.daily.length} daily · {t.tasks.length} periodic</p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
+          </div>
+        )}
+
+        {step === 'create' && (
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex-shrink-0">
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Position</label>
+              <select
+                value={draftPosition}
+                onChange={(e) => setDraftPosition(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 bg-white"
+              >
+                <option value="">Select position</option>
+                {positionOptions.map((position) => (
+                  <option key={position} value={position}>{position}</option>
+                ))}
+              </select>
+              {draftPosition && (
+                <p className="mt-1 text-[11px] text-gray-400">
+                  {staffInPosition.length} staff in this position
+                </p>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <p className="text-xs font-semibold text-gray-600 mb-2">Template tasks</p>
+              <div className="flex gap-2 mb-3">
+                <select
+                  value={draftCategory}
+                  onChange={(e) => setDraftCategory(e.target.value)}
+                  className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                >
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                </select>
+                <input
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') addDraftTask() }}
+                  placeholder="Task title"
+                  className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30"
+                />
+                <button
+                  type="button"
+                  onClick={addDraftTask}
+                  className="px-3 py-2 rounded-lg bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800"
+                >
+                  Add
+                </button>
+              </div>
+              {draftTasks.length === 0 ? (
+                <p className="text-sm text-gray-400 py-8 text-center">Add the tasks this template should create.</p>
+              ) : (
+                <div className="border border-gray-100 rounded-xl divide-y divide-gray-100">
+                  {draftTasks.map((item, i) => (
+                    <div key={item.key} className="flex items-center gap-3 px-3 py-2.5">
+                      <span className="w-5 text-xs text-gray-400 tabular-nums">{i + 1}</span>
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-gray-400 w-20">{item.category}</span>
+                      <p className="flex-1 text-sm text-gray-800">{item.title}</p>
+                      <button
+                        type="button"
+                        onClick={() => setDraftTasks((list) => list.filter((t) => t.key !== item.key))}
+                        className="text-xs text-gray-400 hover:text-red-600"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-gray-100 bg-gray-50 flex items-center justify-between flex-shrink-0">
+              <button onClick={() => setStep(1)} className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1.5">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Back
+              </button>
+              <Button onClick={handleCreateTemplate} disabled={loading || !draftTasks.length}>
+                {loading ? 'Creating…' : `Save template and create ${draftTasks.length} task${draftTasks.length === 1 ? '' : 's'}`}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -1865,8 +1904,29 @@ const BulkAssignModal = ({ isOpen, onClose, staff, onSuccess }) => {
 }
 
 // ─── All Tasks List View ──────────────────────────────────────────────────────
-const AllTasksView = ({ tasks, staff, loading, meta, filters, setFilters, onDelete, deleteTarget, setDeleteTarget, deleteLoading, navigate, selectedStaffMember }) => (
+const AllTasksView = ({ tasks, staff, loading, filters, setFilters, onDelete, deleteTarget, setDeleteTarget, deleteLoading, navigate, selectedStaffMember, boardDate, setBoardDate }) => {
+  const today = toYMD(new Date())
+  const isToday = boardDate === today
+
+  return (
   <div className="space-y-4">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <p className="text-sm text-gray-500">{formatDay(boardDate)}</p>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setBoardDate(shiftDate(boardDate, -1))} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Prev</button>
+        <input
+          type="date"
+          value={boardDate}
+          onChange={(e) => e.target.value && setBoardDate(e.target.value)}
+          className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+        />
+        <button type="button" onClick={() => setBoardDate(shiftDate(boardDate, 1))} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Next</button>
+        {!isToday && (
+          <button type="button" onClick={() => setBoardDate(today)} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
+        )}
+      </div>
+    </div>
+
     {/* Selected Staff Banner */}
     {selectedStaffMember && (
       <div className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-xl">
@@ -1913,7 +1973,7 @@ const AllTasksView = ({ tasks, staff, loading, meta, filters, setFilters, onDele
           <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
-          No tasks found
+          No tasks due this day
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -1971,7 +2031,8 @@ const AllTasksView = ({ tasks, staff, loading, meta, filters, setFilters, onDele
       loading={deleteLoading}
     />
   </div>
-)
+  )
+}
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 const TaskListPage = () => {
@@ -1984,7 +2045,6 @@ const TaskListPage = () => {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [filters, setFilters] = useState({ status: '', assigned_to: '', priority: '', search: '' })
-  const [meta, setMeta] = useState({})
   const [showBulkModal, setShowBulkModal] = useState(false)
   const [selectedStaffId, setSelectedStaffId] = useState(null)
   const [autoAssigning, setAutoAssigning] = useState(false)
@@ -1997,12 +2057,17 @@ const TaskListPage = () => {
     if (!silent) setLoading(true)
     else setBoardRefreshing(true)
     try {
-      const params = activeView === 'list'
+      const listFilters = activeView === 'list'
         ? Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''))
-        : { per_page: 1000, due_date_from: boardDate, due_date_to: boardDate }
+        : {}
+      const params = {
+        per_page: 1000,
+        due_date_from: boardDate,
+        due_date_to: boardDate,
+        ...listFilters,
+      }
       const res = await getTasks(params)
       setAllTasks(res.data.data || [])
-      setMeta(res.data.meta || {})
     } catch {
       toast.error('Failed to load tasks.')
     } finally {
@@ -2109,10 +2174,8 @@ const TaskListPage = () => {
           <h1 className="text-2xl font-bold text-gray-800">Tasks</h1>
           <p className="text-gray-500 text-sm mt-0.5">
             {selectedStaffMember
-              ? `Showing tasks for ${selectedStaffMember.name}`
-              : meta.total !== undefined && activeView === 'list'
-                ? `${meta.total} task${meta.total !== 1 ? 's' : ''} total`
-                : `${allTasks.length} tasks loaded`}
+              ? `Showing ${formatDay(boardDate)} for ${selectedStaffMember.name}`
+              : `${allTasks.length} task${allTasks.length !== 1 ? 's' : ''} due ${formatDay(boardDate)}`}
           </p>
         </div>
 
@@ -2137,7 +2200,7 @@ const TaskListPage = () => {
 
           {/* Actions */}
           <button onClick={() => setShowBulkModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-red-200 bg-red-50 text-red-700 text-sm font-semibold hover:bg-red-100 transition-colors">
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm hover:bg-gray-50">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h7" />
             </svg>
@@ -2157,7 +2220,6 @@ const TaskListPage = () => {
         {/* Staff Sidebar */}
         <StaffSidebarPanel
           staff={staff}
-          allTasks={allTasks}
           selectedStaffId={selectedStaffId}
           onSelect={handleStaffSelect}
           boardDate={boardDate}
@@ -2186,7 +2248,6 @@ const TaskListPage = () => {
               tasks={filteredTasks}
               staff={staff}
               loading={loading}
-              meta={meta}
               filters={filters}
               setFilters={setFilters}
               onDelete={handleDelete}
@@ -2195,6 +2256,8 @@ const TaskListPage = () => {
               deleteLoading={deleteLoading}
               navigate={navigate}
               selectedStaffMember={selectedStaffMember}
+              boardDate={boardDate}
+              setBoardDate={setBoardDate}
             />
           )}
         </div>

@@ -162,7 +162,11 @@ const StaffEditPage = () => {
   // ── Field handlers ────────────────────────────────────────────────────────
   const handleChange = (e) => {
     const { name, value } = e.target
-    setForm((f) => ({ ...f, [name]: value }))
+    setForm((f) => {
+      const updated = { ...f, [name]: value }
+      if (name === 'staff_id') updated.username = value.trim()
+      return updated
+    })
     if (errors[name]) setErrors((p) => ({ ...p, [name]: '' }))
   }
 
@@ -247,11 +251,21 @@ const StaffEditPage = () => {
       toast.success('Staff updated successfully!')
       navigate('/admin/staff')
     } catch (err) {
+      if (err.response?.status === 403) {
+        toast.error('Access denied. Your session role may have changed — please log in again.', { duration: 6000 })
+        return
+      }
       const apiErrors = err.response?.data?.errors ?? {}
       if (Object.keys(apiErrors).length) {
-        setErrors(Object.fromEntries(Object.entries(apiErrors).map(([k, v]) => [k, v[0]])))
+        const mapped = Object.fromEntries(Object.entries(apiErrors).map(([k, v]) => [k, v[0]]))
+        setErrors(mapped)
+        const fieldLabels = { staff_id: 'Staff ID', email: 'Email', name: 'Name', password: 'Password', phone_number: 'Phone Number' }
+        const errList = Object.keys(mapped).map(k => fieldLabels[k] || k).join(', ')
+        toast.error(`Please fix: ${errList}`, { duration: 5000 })
+        const firstKey = Object.keys(mapped)[0]
+        setTimeout(() => document.querySelector(`[name="${firstKey}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
       } else {
-        toast.error(err.response?.data?.message ?? 'Failed to update staff.')
+        toast.error(err.response?.data?.message ?? 'Failed to update staff.', { duration: 5000 })
       }
     } finally {
       setLoading(false)
@@ -410,11 +424,11 @@ const StaffEditPage = () => {
 
             {/* Username + Role */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField label="Username" error={errors.username}
-                hint="Used for login — typically matches Staff ID">
-                <input type="text" name="username" value={form.username} onChange={handleChange}
-                  placeholder="alice.johnson" maxLength={30} autoComplete="username"
-                  className={inputCls(errors.username)} />
+              <FormField label="Login username" error={errors.username}
+                hint="Always the Staff ID. Use this on the sign-in page.">
+                <input type="text" name="username" value={form.staff_id} readOnly
+                  placeholder="Filled from Staff ID" maxLength={30} autoComplete="username"
+                  className={`${inputCls(errors.username)} bg-gray-50 text-gray-600`} />
               </FormField>
               <FormField label="Role" error={errors.role}>
                 <select name="role" value={form.role} onChange={handleChange}

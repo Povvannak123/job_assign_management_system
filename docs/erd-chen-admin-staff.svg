@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3400" height="2000" viewBox="0 0 3400 2000">
+<rect width="3400" height="2000" fill="#fff"/>
+<text x="1700.0" y="42.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="34" font-weight="bold" fill="#111">Entity Relationship Diagram (Chen Model)</text>
+<text x="1700.0" y="76.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="18" font-weight="normal" fill="#111">Job Assign Management System  —  Admin and Staff</text>
+<rect x="480" y="280" width="210" height="78" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="585.0" y="326.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Admin</text>
+<ellipse cx="180.0" cy="150.0" rx="70.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="155.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="165.0" y1="158.5" x2="195.0" y2="158.5" stroke="#111" stroke-width="2.2"/>
+<line x1="250.0" y1="150.0" x2="480.0" y2="288.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="228.0" rx="86.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="233.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">staff_id</text>
+<line x1="266.0" y1="228.0" x2="480.0" y2="300.4" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="306.0" rx="76.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="311.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">name</text>
+<line x1="256.0" y1="306.0" x2="480.0" y2="312.8" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="384.0" rx="76.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="389.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">email</text>
+<line x1="256.0" y1="384.0" x2="480.0" y2="325.2" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="462.0" rx="92.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="467.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">password</text>
+<line x1="272.0" y1="462.0" x2="480.0" y2="337.6" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="180.0" cy="540.0" rx="86.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="180.0" y="545.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">position</text>
+<line x1="266.0" y1="540.0" x2="480.0" y2="350.0" stroke="#111" stroke-width="1.5"/>
+<rect x="1960" y="280" width="210" height="78" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="2065.0" y="326.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Staff</text>
+<ellipse cx="2680.0" cy="110.0" rx="68.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="115.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="2665.0" y1="118.5" x2="2695.0" y2="118.5" stroke="#111" stroke-width="2.2"/>
+<line x1="2612.0" y1="110.0" x2="2170.0" y2="286.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="180.0" rx="86.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="185.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">staff_id</text>
+<line x1="2594.0" y1="180.0" x2="2170.0" y2="295.4" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="250.0" rx="74.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="255.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">name</text>
+<line x1="2606.0" y1="250.0" x2="2170.0" y2="304.9" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="320.0" rx="86.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="325.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">position</text>
+<line x1="2594.0" y1="320.0" x2="2170.0" y2="314.3" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="390.0" rx="70.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="395.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">shift</text>
+<line x1="2610.0" y1="390.0" x2="2170.0" y2="323.7" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="460.0" rx="112.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="465.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">phone_number</text>
+<line x1="2568.0" y1="460.0" x2="2170.0" y2="333.1" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="530.0" rx="80.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="535.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">day_off</text>
+<line x1="2600.0" y1="530.0" x2="2170.0" y2="342.6" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2680.0" cy="600.0" rx="86.0" ry="26.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2680.0" y="605.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">is_active</text>
+<line x1="2594.0" y1="600.0" x2="2170.0" y2="352.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="1320,273 1412,319 1320,365 1228,319" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="1320.0" y="324.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">manages</text>
+<line x1="690.0" y1="319.0" x2="1228.0" y2="319.0" stroke="#111" stroke-width="1.5"/>
+<line x1="1412.0" y1="319.0" x2="1960.0" y2="319.0" stroke="#111" stroke-width="1.5"/>
+<rect x="807" y="264" width="26" height="22" fill="#fff"/>
+<text x="820.0" y="280.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="1707" y="264" width="26" height="22" fill="#fff"/>
+<text x="1720.0" y="280.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="700" y="980" width="230" height="74" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="815.0" y="1024.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Task</text>
+<ellipse cx="780.0" cy="1160.0" rx="62.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="780.0" y="1165.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="765.0" y1="1168.5" x2="795.0" y2="1168.5" stroke="#111" stroke-width="2.2"/>
+<line x1="780.0" y1="1138.0" x2="716.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="920.0" cy="1160.0" rx="70.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="920.0" y="1165.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">title</text>
+<line x1="920.0" y1="1138.0" x2="765.5" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1060.0" cy="1160.0" rx="74.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1060.0" y="1165.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">status</text>
+<line x1="1060.0" y1="1138.0" x2="815.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1200.0" cy="1160.0" rx="78.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1200.0" y="1165.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">priority</text>
+<line x1="1200.0" y1="1138.0" x2="864.5" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1340.0" cy="1160.0" rx="86.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1340.0" y="1165.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">due_date</text>
+<line x1="1340.0" y1="1138.0" x2="914.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="595,632 691,680 595,728 499,680" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="595.0" y="677.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">creates</text>
+<text x="595.0" y="696.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(created_by)</text>
+<line x1="585.0" y1="358.0" x2="595.0" y2="632.0" stroke="#111" stroke-width="1.5"/>
+<line x1="595.0" y1="728.0" x2="700.0" y2="1010.0" stroke="#111" stroke-width="1.5"/>
+<rect x="507" y="504" width="26" height="22" fill="#fff"/>
+<text x="520.0" y="520.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="627" y="844" width="26" height="22" fill="#fff"/>
+<text x="640.0" y="860.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<polygon points="1300,672 1404,720 1300,768 1196,720" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="1300.0" y="717.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">assigned</text>
+<text x="1300.0" y="736.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(assigned_to)</text>
+<line x1="1990.0" y1="358.0" x2="1300.0" y2="672.0" stroke="#111" stroke-width="1.5"/>
+<line x1="1196.0" y1="720.0" x2="930.0" y2="1004.0" stroke="#111" stroke-width="1.5"/>
+<rect x="1667" y="544" width="26" height="22" fill="#fff"/>
+<text x="1680.0" y="560.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="1107" y="804" width="26" height="22" fill="#fff"/>
+<text x="1120.0" y="820.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="1560" y="980" width="280" height="74" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="1700.0" y="1024.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Task_Comment</text>
+<ellipse cx="1520.0" cy="1200.0" rx="62.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1520.0" y="1205.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="1505.0" y1="1208.5" x2="1535.0" y2="1208.5" stroke="#111" stroke-width="2.2"/>
+<line x1="1520.0" y1="1178.0" x2="1584.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1690.0" cy="1200.0" rx="84.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1690.0" y="1205.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">comment</text>
+<line x1="1690.0" y1="1178.0" x2="1700.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1860.0" cy="1200.0" rx="100.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1860.0" y="1205.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">photo_proof</text>
+<line x1="1860.0" y1="1178.0" x2="1816.0" y2="1054.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="1385,975 1457,1017 1385,1059 1313,1017" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="1385.0" y="1014.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">has</text>
+<text x="1385.0" y="1033.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(task_id)</text>
+<line x1="930.0" y1="1017.0" x2="1313.0" y2="1017.0" stroke="#111" stroke-width="1.5"/>
+<line x1="1457.0" y1="1017.0" x2="1560.0" y2="1017.0" stroke="#111" stroke-width="1.5"/>
+<rect x="1267" y="964" width="26" height="22" fill="#fff"/>
+<text x="1280.0" y="980.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="1487" y="964" width="26" height="22" fill="#fff"/>
+<text x="1500.0" y="980.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<polygon points="1860,716 1940,760 1860,804 1780,760" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="1860.0" y="757.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">writes</text>
+<text x="1860.0" y="776.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(user_id)</text>
+<line x1="2065.0" y1="358.0" x2="1860.0" y2="716.0" stroke="#111" stroke-width="1.5"/>
+<line x1="1820.0" y1="804.0" x2="1700.0" y2="980.0" stroke="#111" stroke-width="1.5"/>
+<rect x="1887" y="544" width="26" height="22" fill="#fff"/>
+<text x="1900.0" y="560.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="1747" y="884" width="26" height="22" fill="#fff"/>
+<text x="1760.0" y="900.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="360" y="1580" width="210" height="68" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="465.0" y="1621.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Setting</text>
+<ellipse cx="220.0" cy="1760.0" rx="58.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="220.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="205.0" y1="1768.5" x2="235.0" y2="1768.5" stroke="#111" stroke-width="2.2"/>
+<line x1="220.0" y1="1738.0" x2="376.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="390.0" cy="1760.0" rx="62.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="390.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">key</text>
+<line x1="390.0" y1="1738.0" x2="435.3" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="560.0" cy="1760.0" rx="68.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="560.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">value</text>
+<line x1="560.0" y1="1738.0" x2="494.7" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="730.0" cy="1760.0" rx="70.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="730.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">group</text>
+<line x1="730.0" y1="1738.0" x2="554.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="565,1274 661,1320 565,1366 469,1320" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="565.0" y="1325.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">configures</text>
+<line x1="530.0" y1="358.0" x2="565.0" y2="1274.0" stroke="#111" stroke-width="1.5"/>
+<line x1="565.0" y1="1366.0" x2="465.0" y2="1580.0" stroke="#111" stroke-width="1.5"/>
+<rect x="467" y="1104" width="26" height="22" fill="#fff"/>
+<text x="480.0" y="1120.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="467" y="1464" width="26" height="22" fill="#fff"/>
+<text x="480.0" y="1480.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="1180" y="1580" width="320" height="68" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="1340.0" y="1621.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Task_Template</text>
+<ellipse cx="1080.0" cy="1760.0" rx="58.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1080.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="1065.0" y1="1768.5" x2="1095.0" y2="1768.5" stroke="#111" stroke-width="2.2"/>
+<line x1="1080.0" y1="1738.0" x2="1198.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1280.0" cy="1760.0" rx="66.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1280.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">title</text>
+<line x1="1280.0" y1="1738.0" x2="1292.7" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1480.0" cy="1760.0" rx="82.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1480.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">category</text>
+<line x1="1480.0" y1="1738.0" x2="1387.3" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="1680.0" cy="1760.0" rx="90.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="1680.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">sort_order</text>
+<line x1="1680.0" y1="1738.0" x2="1482.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="2080,1334 2164,1380 2080,1426 1996,1380" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="2080.0" y="1377.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">owns</text>
+<text x="2080.0" y="1396.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(staff_id)</text>
+<line x1="2120.0" y1="358.0" x2="2080.0" y2="1334.0" stroke="#111" stroke-width="1.5"/>
+<line x1="2080.0" y1="1426.0" x2="1500.0" y2="1580.0" stroke="#111" stroke-width="1.5"/>
+<rect x="1967" y="1084" width="26" height="22" fill="#fff"/>
+<text x="1980.0" y="1100.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="1887" y="1504" width="26" height="22" fill="#fff"/>
+<text x="1900.0" y="1520.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="2360" y="1580" width="270" height="68" fill="#fff" stroke="#111" stroke-width="2.4"/>
+<text x="2495.0" y="1621.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="22" font-weight="bold" fill="#111">Notification</text>
+<ellipse cx="2220.0" cy="1760.0" rx="58.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2220.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="bold" fill="#111"><tspan text-decoration="underline">id</tspan></text>
+<line x1="2205.0" y1="1768.5" x2="2235.0" y2="1768.5" stroke="#111" stroke-width="2.2"/>
+<line x1="2220.0" y1="1738.0" x2="2376.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2420.0" cy="1760.0" rx="64.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2420.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">type</text>
+<line x1="2420.0" y1="1738.0" x2="2455.3" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2620.0" cy="1760.0" rx="64.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2620.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">data</text>
+<line x1="2620.0" y1="1738.0" x2="2534.7" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<ellipse cx="2820.0" cy="1760.0" rx="74.0" ry="22.0" fill="#fff" stroke="#111" stroke-width="1.4"/>
+<text x="2820.0" y="1765.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">read_at</text>
+<line x1="2820.0" y1="1738.0" x2="2614.0" y2="1648.0" stroke="#111" stroke-width="1.5"/>
+<polygon points="2260,1232 2374,1280 2260,1328 2146,1280" fill="#fff" stroke="#111" stroke-width="1.7"/>
+<text x="2260.0" y="1277.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">receives</text>
+<text x="2260.0" y="1296.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="12" font-weight="normal" fill="#111">(notifiable_id)</text>
+<line x1="2150.0" y1="358.0" x2="2180.0" y2="1240.0" stroke="#111" stroke-width="1.5"/>
+<line x1="2300.0" y1="1328.0" x2="2420.0" y2="1580.0" stroke="#111" stroke-width="1.5"/>
+<rect x="2127" y="1084" width="26" height="22" fill="#fff"/>
+<text x="2140.0" y="1100.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">1</text>
+<rect x="2347" y="1444" width="26" height="22" fill="#fff"/>
+<text x="2360.0" y="1460.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="bold" fill="#111">N</text>
+<rect x="40" y="1888" width="3320" height="84" fill="#fff" stroke="#111" stroke-width="1.2"/>
+<text x="1700.0" y="1922.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="16" font-weight="normal" fill="#111">Rectangle = entity     Diamond = relationship     Oval = attribute     Underlined = primary key     1 and N = cardinality</text>
+<text x="1700.0" y="1950.0" text-anchor="middle" font-family="Times New Roman, Times, serif" font-size="15" font-weight="normal" fill="#111">Admin and Staff are both accounts in users, separated by role. Admin manages staff, creates tasks, and configures settings. Staff is assigned tasks, writes comments, owns templates, and receives notifications.</text>
+</svg>

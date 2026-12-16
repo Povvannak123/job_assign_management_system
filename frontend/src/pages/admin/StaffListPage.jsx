@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getUsers, deleteUser } from '../../api/userApi'
+import { useAuth } from '../../context/AuthContext'
 import Button from '../../components/ui/Button'
 import Spinner from '../../components/ui/Spinner'
 import Badge from '../../components/ui/Badge'
@@ -9,6 +10,7 @@ import toast from 'react-hot-toast'
 
 const StaffListPage = () => {
   const navigate = useNavigate()
+  const { user: currentUser } = useAuth()
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -18,6 +20,13 @@ const StaffListPage = () => {
   const filteredUsers = users.filter((u) =>
     u.name?.toLowerCase().includes(searchQuery.toLowerCase())
   )
+  const adminCount = users.filter((u) => u.role === 'admin').length
+
+  const deleteBlockedReason = (user) => {
+    if (currentUser?.id === user.id) return 'You cannot delete your own account.'
+    if (user.role === 'admin' && adminCount <= 1) return 'Cannot delete the last admin account.'
+    return ''
+  }
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
@@ -34,14 +43,16 @@ const StaffListPage = () => {
   useEffect(() => { fetchUsers() }, [fetchUsers])
 
   const handleDelete = async () => {
+    const removed = deleteTarget
     setDeleteLoading(true)
     try {
-      await deleteUser(deleteTarget.id)
-      toast.success(`${deleteTarget.name} has been removed.`)
+      await deleteUser(removed.id)
+      setUsers((prev) => prev.filter((u) => u.id !== removed.id))
+      toast.success(`${removed.name} has been removed.`)
       setDeleteTarget(null)
       fetchUsers()
-    } catch {
-      toast.error('Failed to delete staff member.')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete staff member.')
     } finally {
       setDeleteLoading(false)
     }
@@ -183,7 +194,9 @@ const StaffListPage = () => {
                         </button>
                         <button
                           onClick={() => setDeleteTarget(user)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                          disabled={!!deleteBlockedReason(user)}
+                          title={deleteBlockedReason(user) || undefined}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-red-50"
                         >
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

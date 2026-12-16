@@ -1,4 +1,6 @@
 import axios from 'axios'
+// Keep a raw axios instance for internal use (no interceptor loops)
+const _raw = axios
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -23,6 +25,31 @@ api.interceptors.response.use(
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
+    }
+    if (error.response?.status === 403) {
+      // Only access-control denials mean the role may have changed.
+      // Business-rule 403s (for example, refusing to delete the last admin)
+      // must stay on the page that made the request.
+      const message = error.response?.data?.message || ''
+      const accessDenied = message === 'Forbidden. Admin access required.'
+        || message === 'Forbidden. Staff access required.'
+      const token = localStorage.getItem('token')
+      if (accessDenied && token) {
+        _raw.get(`${import.meta.env.VITE_API_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        }).then(res => {
+          const fresh = res.data.data
+          localStorage.setItem('user', JSON.stringify(fresh))
+          // If the fresh role is staff but user is on an admin page, redirect
+          if (fresh?.role !== 'admin' && window.location.pathname.startsWith('/admin')) {
+            window.location.href = '/staff/dashboard'
+          }
+        }).catch(() => {
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+          window.location.href = '/login'
+        })
+      }
     }
     return Promise.reject(error)
   }

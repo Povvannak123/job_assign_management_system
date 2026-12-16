@@ -2,29 +2,45 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Task;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    /** Staff: list unread + recent notifications */
+    /** Alerts for tasks added today, for both staff and admin. */
     public function index(Request $request)
     {
         $notifications = $request->user()
             ->notifications()
             ->latest()
-            ->limit(50)
-            ->get()
-            ->map(fn($n) => [
+            ->limit(200)
+            ->get();
+
+        $taskIds = $notifications
+            ->map(fn ($n) => $n->data['task_id'] ?? null)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $addedToday = Task::whereIn('id', $taskIds)->get()
+            ->filter(fn (Task $task) => $task->wasAddedToday())
+            ->keyBy('id');
+
+        $visible = $notifications
+            ->filter(fn ($n) => $addedToday->has($n->data['task_id'] ?? null))
+            ->take(50)
+            ->map(fn ($n) => [
                 'id'         => $n->id,
                 'data'       => $n->data,
                 'read_at'    => $n->read_at,
                 'created_at' => $n->created_at,
-            ]);
+            ])
+            ->values();
 
         return response()->json([
             'success' => true,
-            'data'    => $notifications,
-            'unread'  => $request->user()->unreadNotifications()->count(),
+            'data'    => $visible,
+            'unread'  => $visible->whereNull('read_at')->count(),
         ]);
     }
 

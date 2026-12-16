@@ -22,22 +22,24 @@ const FeaturePage = ({ title, section, description, icon, badge, tabs }) => {
 
       {/* Tabs */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="flex border-b border-gray-100 overflow-x-auto">
-          {tabs.map((tab, i) => (
-            <button
-              key={i}
-              onClick={() => setActiveTab(i)}
-              className={`flex items-center gap-2 px-5 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === i
-                  ? 'text-red-600 border-red-500 bg-red-50/30'
-                  : 'text-gray-500 border-transparent hover:text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              {tab.icon && <span className="w-4 h-4 opacity-70">{tab.icon}</span>}
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {tabs.length > 1 && (
+          <div className="flex border-b border-gray-100 overflow-x-auto">
+            {tabs.map((tab, i) => (
+              <button
+                key={i}
+                onClick={() => setActiveTab(i)}
+                className={`flex items-center gap-2 px-5 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+                  activeTab === i
+                    ? 'text-red-600 border-red-500 bg-red-50/30'
+                    : 'text-gray-500 border-transparent hover:text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {tab.icon && <span className="w-4 h-4 opacity-70">{tab.icon}</span>}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div>{tabs[activeTab]?.content}</div>
       </div>
     </div>

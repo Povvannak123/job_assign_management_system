@@ -7,57 +7,66 @@ use App\Enums\UserRole;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $totalTasks    = Task::count();
-        $completed     = Task::where('status', TaskStatus::COMPLETED)->count();
-        $inProgress    = Task::where('status', TaskStatus::IN_PROGRESS)->count();
-        $notStarted    = Task::where('status', TaskStatus::NOT_STARTED)->count();
-        $overdue       = Task::where('status', '!=', TaskStatus::COMPLETED)
-            ->whereNotNull('due_date')
-            ->whereDate('due_date', '<', today())
-            ->count();
+        $request->validate([
+            'date' => 'nullable|date',
+        ]);
 
-        $today = today()->toDateString();
-        $todayTasks = Task::with(['assignedUser:id,name', 'creator:id,name'])
-            ->whereDate('due_date', $today)
+        $date = $request->filled('date')
+            ? $request->date('date')->toDateString()
+            : today()->toDateString();
+        $isPast = $date < today()->toDateString();
+
+        $tasks = Task::with(['assignedUser:id,name', 'creator:id,name'])
+            ->whereDate('due_date', $date)
+            ->orderBy('id')
             ->get();
 
+        $completed  = $tasks->where('status', TaskStatus::COMPLETED)->count();
+        $inProgress = $tasks->where('status', TaskStatus::IN_PROGRESS)->count();
+        $notStarted = $tasks->where('status', TaskStatus::NOT_STARTED)->count();
+        $overdue    = $isPast
+            ? $tasks->where('status', '!=', TaskStatus::COMPLETED)->count()
+            : 0;
+
+        $grouped = $tasks->groupBy('assigned_to');
         $staffSummary = User::where('role', UserRole::STAFF)
-            ->get()
-            ->map(function ($user) {
-                $tasks       = Task::where('assigned_to', $user->id)->get();
-                $total       = $tasks->count();
-                $completedCount = $tasks->where('status', TaskStatus::COMPLETED)->count();
-                $inProgressCount = $tasks->where('status', TaskStatus::IN_PROGRESS)->count();
-                $overdueCount = $tasks->filter(function ($t) {
-                    return $t->is_overdue;
-                })->count();
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(function ($user) use ($grouped, $isPast) {
+                $assigned = $grouped->get($user->id, collect());
+                $total = $assigned->count();
+                $completedCount = $assigned->where('status', TaskStatus::COMPLETED)->count();
+                $overdueCount = $isPast
+                    ? $assigned->where('status', '!=', TaskStatus::COMPLETED)->count()
+                    : 0;
 
                 return [
                     'id'               => $user->id,
                     'name'             => $user->name,
                     'total'            => $total,
                     'completed'        => $completedCount,
-                    'in_progress'      => $inProgressCount,
+                    'in_progress'      => $assigned->where('status', TaskStatus::IN_PROGRESS)->count(),
                     'overdue'          => $overdueCount,
                     'performance_rate' => $total > 0 ? round(($completedCount / $total) * 100) : 0,
                 ];
-            });
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
             'data'    => [
-                'total_tasks'   => $totalTasks,
+                'date'          => $date,
+                'total_tasks'   => $tasks->count(),
                 'completed'     => $completed,
                 'in_progress'   => $inProgress,
                 'not_started'   => $notStarted,
                 'overdue'       => $overdue,
-                'today_tasks'   => $todayTasks,
+                'today_tasks'   => $tasks->values(),
                 'staff_summary' => $staffSummary,
             ],
         ]);
@@ -70,44 +79,96 @@ class DashboardController extends Controller
             'date_to'   => 'nullable|date',
         ]);
 
-        $staffSummary = User::where('role', UserRole::STAFF)
+        if ($request->filled('date_from') && $request->filled('date_to') && $request->date_to < $request->date_from) {
+            return response()->json([
+                'message' => 'To Date must be on or after From Date.',
+            ], 422);
+        }
+
+        $taskQuery = Task::query()->whereNotNull('assigned_to');
+        if ($request->filled('date_from')) {
+            $taskQuery->whereDate('due_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $taskQuery->whereDate('due_date', '<=', $request->date_to);
+        }
+
+        $grouped = $taskQuery
+            ->orderBy('due_date')
+            ->orderBy('id')
             ->get()
-            ->map(function ($user) use ($request) {
-                $query = Task::where('assigned_to', $user->id);
+            ->groupBy('assigned_to');
 
-                if ($request->filled('date_from')) {
-                    $query->whereDate('created_at', '>=', $request->date_from);
-                }
-                if ($request->filled('date_to')) {
-                    $query->whereDate('created_at', '<=', $request->date_to);
-                }
-
-                $tasks    = $query->get();
+        $staffSummary = User::where('role', UserRole::STAFF)
+            ->orderBy('name')
+            ->get(['id', 'name', 'position'])
+            ->map(function ($user) use ($grouped) {
+                $tasks = $grouped->get($user->id, collect());
                 $assigned = $tasks->count();
                 $completedTasks = $tasks->where('status', TaskStatus::COMPLETED);
                 $completedCount = $completedTasks->count();
-
-                $lateCount = $completedTasks->filter(function ($t) {
-                    return $t->completed_at && $t->due_date && $t->completed_at->toDateString() > $t->due_date->toDateString();
-                })->count();
-
-                $onTime   = $completedCount - $lateCount;
-                $rate     = $assigned > 0 ? round(($completedCount / $assigned) * 100) : 0;
+                $lateCount = $completedTasks->filter(fn ($task) => $this->completedLate($task))->count();
+                $overdueCount = $tasks->filter(fn ($task) => $this->isOpenAndOverdue($task))->count();
+                $onTime = $completedCount - $lateCount;
 
                 return [
-                    'id'        => $user->id,
-                    'name'      => $user->name,
-                    'assigned'  => $assigned,
-                    'completed' => $completedCount,
-                    'late'      => $lateCount,
-                    'on_time'   => $onTime,
-                    'rate'      => $rate,
+                    'id'          => $user->id,
+                    'name'        => $user->name,
+                    'position'    => $user->position,
+                    'assigned'    => $assigned,
+                    'not_started' => $tasks->where('status', TaskStatus::NOT_STARTED)->count(),
+                    'in_progress' => $tasks->where('status', TaskStatus::IN_PROGRESS)->count(),
+                    'completed'   => $completedCount,
+                    'on_time'     => $onTime,
+                    'late'        => $lateCount,
+                    'overdue'     => $overdueCount,
+                    'rate'        => $assigned > 0 ? round(($completedCount / $assigned) * 100) : 0,
+                    'tasks'       => $tasks->map(fn ($task) => [
+                        'id'           => $task->id,
+                        'title'        => $task->title,
+                        'status'       => $task->status?->label() ?? 'Not Started',
+                        'priority'     => $task->priority?->label() ?? '',
+                        'due_date'     => $task->due_date?->toDateString(),
+                        'completed_at' => $task->completed_at?->format('Y-m-d H:i'),
+                        'result'       => $this->taskResult($task),
+                    ])->values(),
                 ];
-            });
+            })
+            ->values();
 
         return response()->json([
             'success' => true,
             'data'    => $staffSummary,
         ]);
+    }
+
+    private function completedLate(Task $task): bool
+    {
+        return $task->status === TaskStatus::COMPLETED
+            && $task->completed_at
+            && $task->due_date
+            && $task->completed_at->toDateString() > $task->due_date->toDateString();
+    }
+
+    private function isOpenAndOverdue(Task $task): bool
+    {
+        return $task->status !== TaskStatus::COMPLETED
+            && $task->due_date
+            && $task->due_date->toDateString() < today()->toDateString();
+    }
+
+    private function taskResult(Task $task): string
+    {
+        if ($task->status === TaskStatus::COMPLETED) {
+            return $this->completedLate($task) ? 'Late' : 'On time';
+        }
+        if ($this->isOpenAndOverdue($task)) {
+            return 'Overdue';
+        }
+        if ($task->status === TaskStatus::IN_PROGRESS) {
+            return 'In progress';
+        }
+
+        return 'Not started';
     }
 }

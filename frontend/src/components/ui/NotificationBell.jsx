@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { getNotifications, markNotifRead, markAllNotifsRead } from '../../api/taskApi'
+import { useAuth } from '../../context/AuthContext'
 
 // Derive backend storage base URL from VITE_API_URL (e.g. http://localhost:8000/api/v1 → http://localhost:8000)
 const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/api\/v1\/?$/, '')
@@ -23,6 +25,8 @@ const resolvePhotoUrl = (url) => {
 }
 
 const NotificationBell = () => {
+  const navigate = useNavigate()
+  const { user } = useAuth()
   const [open, setOpen]           = useState(false)
   const [notifications, setNotifs] = useState([])
   const [unread, setUnread]        = useState(0)
@@ -66,6 +70,20 @@ const NotificationBell = () => {
       setNotifs(prev => prev.map(n => n.id === id ? { ...n, read_at: new Date().toISOString() } : n))
       setUnread(u => Math.max(0, u - 1))
     } catch {}
+  }
+
+  const openTask = (n) => {
+    const taskId = n.data?.task_id
+    if (!taskId) return
+    if (!n.read_at) handleMarkRead(n.id)
+    setOpen(false)
+    if (user?.role === 'admin') {
+      navigate(`/admin/tasks/${taskId}/edit`)
+      return
+    }
+    const query = new URLSearchParams({ task: String(taskId) })
+    if (n.data?.due_date) query.set('date', String(n.data.due_date).slice(0, 10))
+    navigate(`/staff/tasks?${query.toString()}`)
   }
 
   const handleMarkAll = async () => {
@@ -148,7 +166,10 @@ const NotificationBell = () => {
                 const d = n.data || {}
                 return (
                   <div key={n.id}
-                    onClick={() => isUnread && handleMarkRead(n.id)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openTask(n)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') openTask(n) }}
                     className={`px-4 py-3 cursor-pointer transition-colors ${isUnread ? 'bg-indigo-50 hover:bg-indigo-100' : 'hover:bg-gray-50'}`}>
                     <div className="flex items-start gap-3">
                       {/* Icon */}
@@ -166,10 +187,15 @@ const NotificationBell = () => {
                           <p className="text-[11px] text-gray-500 mt-0.5 italic line-clamp-2">"{d.comment}"</p>
                         )}
                         {d.photo_url && (
-                          <img src={resolvePhotoUrl(d.photo_url)} alt="attachment" className="mt-1.5 h-14 w-full object-cover rounded-lg border border-gray-200" />
+                          <a href={resolvePhotoUrl(d.photo_url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                            <img src={resolvePhotoUrl(d.photo_url)} alt="Photo proof" className="mt-1.5 h-20 w-full object-cover rounded-lg border border-gray-200" />
+                          </a>
                         )}
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-[10px] text-gray-400">{formatTime(n.created_at)}</span>
+                          {d.staff_name && (
+                            <span className="text-[10px] text-gray-400">· {d.staff_name}</span>
+                          )}
                           {d.assigned_by && (
                             <span className="text-[10px] text-gray-400">· by {d.assigned_by}</span>
                           )}

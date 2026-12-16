@@ -20,6 +20,10 @@ export const markAllNotifsRead = ()    => api.put('/notifications/mark-all-read'
 export const getMyTasks = (params) => api.get('/my-tasks', { params })
 export const updateMyTaskStatus = (id, status) =>
   api.put(`/my-tasks/${id}/status`, { status })
+export const completeMyTask = (id, formData) =>
+  api.post(`/my-tasks/${id}/complete`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
 export const addComment = (id, formData) =>
   api.post(`/my-tasks/${id}/comment`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

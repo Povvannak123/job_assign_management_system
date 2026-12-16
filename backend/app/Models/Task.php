@@ -54,4 +54,19 @@ class Task extends Model
     {
         return $this->hasMany(TaskComment::class, 'task_id');
     }
+
+    /** Daily, weekly, monthly, and quarterly checklist rows. */
+    public function isRoutine(): bool
+    {
+        return (bool) preg_match('/^\[(Daily|Weekly|Monthly|Quarterly)\]/i', (string) $this->title)
+            || (bool) preg_match('/\bSOP\s*$/i', (string) $this->description);
+    }
+
+    /** A task someone added today, outside the routine checklist. */
+    public function wasAddedToday(): bool
+    {
+        return $this->created_at
+            && $this->created_at->isToday()
+            && !$this->isRoutine();
+    }
 }

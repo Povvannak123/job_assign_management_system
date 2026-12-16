@@ -4,7 +4,7 @@ import Button from '../ui/Button'
 import Modal from '../ui/Modal'
 import toast from 'react-hot-toast'
 
-const TaskCommentBox = ({ taskId, onSuccess }) => {
+const TaskCommentBox = ({ taskId, onSuccess, compact = false }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [comment, setComment] = useState('')
   const [file, setFile] = useState(null)
@@ -48,12 +48,18 @@ const TaskCommentBox = ({ taskId, onSuccess }) => {
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-        </svg>
-        Add Comment
-      </Button>
+      {compact ? (
+        <button type="button" onClick={() => setIsOpen(true)} className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">
+          Comment
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          Add Comment
+        </Button>
+      )}
 
       <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="Add Comment / Photo Proof">
         <form onSubmit={handleSubmit} className="space-y-4">

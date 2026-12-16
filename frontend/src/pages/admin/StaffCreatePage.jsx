@@ -132,7 +132,6 @@ const StaffCreatePage = () => {
   const navigate = useNavigate()
   const photoRef = useRef(null)
   const photoFileRef = useRef(null)
-  const usernameManualRef = useRef(false)
 
   const [loading, setLoading] = useState(false)
   const [photoPreview, setPhotoPreview] = useState(null)
@@ -147,22 +146,13 @@ const StaffCreatePage = () => {
       const updated = { ...f, [name]: value }
       if (name === 'staff_id') {
         const id = value.trim()
-        if (!usernameManualRef.current) {
-          updated.username = id
-        }
-        // Default password = staff ID (same as login rule)
+        updated.username = id
         updated.password = id
         updated.confirm_password = id
       }
       return updated
     })
     if (errors[name]) setErrors((p) => ({ ...p, [name]: '' }))
-  }
-
-  const handleUsernameChange = (e) => {
-    usernameManualRef.current = true
-    setForm((f) => ({ ...f, username: e.target.value }))
-    if (errors.username) setErrors((p) => ({ ...p, username: '' }))
   }
 
   const handlePhotoChange = (e) => {
@@ -187,7 +177,8 @@ const StaffCreatePage = () => {
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
       errs.email = 'Enter a valid email address.'
     if (!form.phone_number.trim()) errs.phone_number = 'Phone number is required.'
-    if (!form.username.trim()) errs.username = 'Username is required.'
+    if (!form.staff_id.trim()) errs.staff_id = 'Staff ID is required. It is used to sign in.'
+    if (!form.username.trim()) errs.username = 'Staff ID is required. It is used to sign in.'
     if (!form.password) errs.password = 'Password is required.'
     else if (form.password.length < 4) errs.password = 'Password must be at least 4 characters.'
     if (form.password !== form.confirm_password)
@@ -242,11 +233,17 @@ const StaffCreatePage = () => {
     } catch (err) {
       const apiErrors = err.response?.data?.errors ?? {}
       if (Object.keys(apiErrors).length) {
-        setErrors(
-          Object.fromEntries(Object.entries(apiErrors).map(([k, v]) => [k, v[0]]))
-        )
+        const mapped = Object.fromEntries(Object.entries(apiErrors).map(([k, v]) => [k, v[0]]))
+        setErrors(mapped)
+        // Show toast listing which fields failed
+        const fieldLabels = { staff_id: 'Staff ID', email: 'Email', name: 'Name', password: 'Password', phone_number: 'Phone Number' }
+        const errList = Object.keys(mapped).map(k => fieldLabels[k] || k).join(', ')
+        toast.error(`Please fix: ${errList}`, { duration: 5000 })
+        // Scroll to first errored field
+        const firstKey = Object.keys(mapped)[0]
+        setTimeout(() => document.querySelector(`[name="${firstKey}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
       } else {
-        toast.error(err.response?.data?.message ?? 'Failed to create staff member.')
+        toast.error(err.response?.data?.message ?? 'Failed to create staff member.', { duration: 5000 })
       }
     } finally {
       setLoading(false)
@@ -293,7 +290,7 @@ const StaffCreatePage = () => {
           <div className="space-y-5">
             {/* Staff ID (auto-generated) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField label="Staff ID" error={errors.staff_id} hint="Enter a custom staff ID number">
+              <FormField label="Staff ID" required error={errors.staff_id} hint="This Staff ID is the login username">
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -428,20 +425,20 @@ const StaffCreatePage = () => {
             {/* Username + Role */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
-                label="Username"
+                label="Login username"
                 required
                 error={errors.username}
-                hint="Auto-suggested from Staff ID — edit to customise"
+                hint="Always the Staff ID. Use this on the sign-in page."
               >
                 <input
                   type="text"
                   name="username"
-                  value={form.username}
-                  onChange={handleUsernameChange}
-                  placeholder=""
+                  value={form.staff_id}
+                  readOnly
+                  placeholder="Filled from Staff ID"
                   maxLength={30}
                   autoComplete="username"
-                  className={inputCls(errors.username)}
+                  className={`${inputCls(errors.username)} bg-gray-50 text-gray-600`}
                 />
               </FormField>
               <FormField label="Role" error={errors.role}>

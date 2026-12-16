@@ -8,33 +8,40 @@ import TaskPriorityBadge from '../../components/tasks/TaskPriorityBadge'
 import Spinner from '../../components/ui/Spinner'
 import { formatDate } from '../../utils/formatDate'
 
+const toYMD = (date) => {
+  const d = new Date(date)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const formatLong = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-US', {
+  weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+})
+
 const AdminDashboard = () => {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [now, setNow] = useState(new Date())
+  const [date, setDate] = useState(() => toYMD(new Date()))
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await getDashboard()
-        setData(res.data.data)
-      } catch {
-        setError('Failed to load dashboard data.')
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchData()
-  }, [])
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    getDashboard({ date })
+      .then((res) => { if (!cancelled) setData(res.data.data) })
+      .catch(() => { if (!cancelled) setError('Failed to load dashboard data.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [date])
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const shiftDate = (days) => {
+    const next = new Date(`${date}T00:00:00`)
+    next.setDate(next.getDate() + days)
+    setDate(toYMD(next))
+  }
 
-  if (loading) return <Spinner centered />
-  if (error) return (
+  if (!data && loading) return <Spinner centered />
+  if (error && !data) return (
     <div className="flex items-center justify-center min-h-[300px]">
       <div className="bg-red-50 border border-red-100 rounded-2xl px-6 py-5 text-center max-w-sm">
         <svg className="w-8 h-8 text-red-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -45,8 +52,8 @@ const AdminDashboard = () => {
     </div>
   )
 
-  const timeStr = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true })
-  const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  const dateStr = formatLong(data?.date || date)
+  const isToday = (data?.date || date) === toYMD(new Date())
   const todayCount = data?.today_tasks?.length ?? 0
 
   const completionRate = data?.total_tasks > 0
@@ -56,41 +63,35 @@ const AdminDashboard = () => {
   return (
     <div className="space-y-6">
 
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-red-600 to-red-500 rounded-2xl px-6 py-5 flex items-center justify-between text-white shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <p className="text-red-200 text-xs font-semibold uppercase tracking-wider mb-1">Admin Dashboard</p>
-          <h1 className="text-2xl font-bold">Task Overview</h1>
-          <p className="text-red-100 text-sm mt-1">Monitor all tasks and staff performance in real-time</p>
+          <h1 className="text-2xl font-semibold text-gray-900">Dashboard</h1>
+          <p className="text-sm text-gray-500 mt-1">{dateStr}</p>
         </div>
-        <div className="text-right hidden sm:block">
-          <p className="text-2xl font-bold tabular-nums">{timeStr}</p>
-          <p className="text-red-100 text-sm mt-0.5">{dateStr}</p>
-        </div>
-      </div>
-
-      {/* Overall completion bar */}
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-4">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-sm font-semibold text-gray-700">Overall Completion Rate</p>
-          <span className={`text-sm font-bold ${completionRate >= 70 ? 'text-green-600' : completionRate >= 40 ? 'text-amber-600' : 'text-red-600'}`}>
-            {completionRate}%
-          </span>
-        </div>
-        <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-700 ${completionRate >= 70 ? 'bg-green-500' : completionRate >= 40 ? 'bg-amber-400' : 'bg-red-500'}`}
-            style={{ width: `${completionRate}%` }}
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => shiftDate(-1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Prev</button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
           />
+          <button type="button" onClick={() => shiftDate(1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Next</button>
+          {!isToday && (
+            <button type="button" onClick={() => setDate(toYMD(new Date()))} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
+          )}
         </div>
-        <div className="flex gap-4 mt-3 text-xs text-gray-500">
-          <span>{data?.completed ?? 0} completed</span>
-          <span>·</span>
-          <span>{data?.in_progress ?? 0} in progress</span>
-          <span>·</span>
-          <span>{data?.overdue ?? 0} overdue</span>
-          <span>·</span>
-          <span>{data?.not_started ?? 0} not started</span>
+        <div className="sm:w-64">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-xs font-medium text-gray-500">Completion</p>
+            <p className="text-sm font-semibold text-gray-900 tabular-nums">{completionRate}%</p>
+          </div>
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div className="h-full bg-gray-900 rounded-full" style={{ width: `${completionRate}%` }} />
+          </div>
+          <p className="text-xs text-gray-400 mt-1.5 tabular-nums">
+            {(data?.completed ?? 0).toLocaleString()} of {(data?.total_tasks ?? 0).toLocaleString()} due this day
+          </p>
         </div>
       </div>
 
@@ -98,7 +99,7 @@ const AdminDashboard = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatsCard
           title="Total Tasks"
-          value={data?.total_tasks}
+          value={(data?.total_tasks ?? 0).toLocaleString()}
           color="blue"
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -108,7 +109,7 @@ const AdminDashboard = () => {
         />
         <StatsCard
           title="Completed"
-          value={data?.completed}
+          value={(data?.completed ?? 0).toLocaleString()}
           color="green"
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -118,7 +119,7 @@ const AdminDashboard = () => {
         />
         <StatsCard
           title="In Progress"
-          value={data?.in_progress}
+          value={(data?.in_progress ?? 0).toLocaleString()}
           color="yellow"
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -128,7 +129,7 @@ const AdminDashboard = () => {
         />
         <StatsCard
           title="Overdue"
-          value={data?.overdue}
+          value={(data?.overdue ?? 0).toLocaleString()}
           color="red"
           icon={
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -152,8 +153,8 @@ const AdminDashboard = () => {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-gray-800">Today's Tasks</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Tasks with due date of today</p>
+            <h3 className="font-semibold text-gray-800">{isToday ? "Today's tasks" : 'Tasks this day'}</h3>
+            <p className="text-xs text-gray-400 mt-0.5">Due {dateStr}</p>
           </div>
           {todayCount > 0 && (
             <span className="text-xs font-semibold bg-red-100 text-red-600 px-2.5 py-1 rounded-full">
@@ -166,10 +167,10 @@ const AdminDashboard = () => {
             <svg className="w-10 h-10 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <p className="text-gray-400 text-sm">No tasks due today</p>
+            <p className="text-gray-400 text-sm">No tasks due on this day</p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-50">
+          <div className="divide-y divide-gray-50 max-h-[480px] overflow-y-auto">
             {data?.today_tasks?.map((task) => (
               <div key={task.id} className="px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-gray-50/50 transition-colors">
                 <div className="flex-1 min-w-0">

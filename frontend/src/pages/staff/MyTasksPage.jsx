@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react'
-import { getMyTasks, updateMyTaskStatus } from '../../api/taskApi'
+import { useSearchParams } from 'react-router-dom'
+import { getMyTasks, updateMyTaskStatus, completeMyTask } from '../../api/taskApi'
 import TaskCommentBox from '../../components/tasks/TaskCommentBox'
+import Modal from '../../components/ui/Modal'
 import Spinner from '../../components/ui/Spinner'
 import { formatDate, isOverdue } from '../../utils/formatDate'
 import toast from 'react-hot-toast'
@@ -18,302 +20,429 @@ const resolvePhotoUrl = (url) => {
   } catch { return full }
 }
 
-const SOP_REGEX   = /^\[(Daily|Weekly|Monthly|Quarterly)\]/i
-const CLEAN_TITLE = (t) => t.replace(/^\[[\w]+\]\s*\d+\.\s*/, '')
-
-const STATUS_TABS = [
-  { label: 'All',         value: '' },
-  { label: 'Not Started', value: 'not_started' },
-  { label: 'In Progress', value: 'in_progress' },
-  { label: 'Completed',   value: 'completed' },
-]
-
 const SOP_TABS = [
-  { key: 'daily',     label: 'Daily',     regex: /^\[Daily\]/i,     color: 'blue',    active: 'bg-blue-600',   dot: 'bg-blue-500',   border: 'border-l-blue-500'    },
-  { key: 'weekly',    label: 'Weekly',    regex: /^\[Weekly\]/i,    color: 'violet',  active: 'bg-violet-600', dot: 'bg-violet-500', border: 'border-l-violet-500'  },
-  { key: 'monthly',   label: 'Monthly',   regex: /^\[Monthly\]/i,   color: 'amber',   active: 'bg-amber-500',  dot: 'bg-amber-400',  border: 'border-l-amber-500'   },
-  { key: 'quarterly', label: 'Quarterly', regex: /^\[Quarterly\]/i, color: 'emerald', active: 'bg-emerald-600',dot: 'bg-emerald-500',border: 'border-l-emerald-500' },
+  { key: 'daily', label: 'Daily' },
+  { key: 'weekly', label: 'Weekly' },
+  { key: 'monthly', label: 'Monthly' },
+  { key: 'quarterly', label: 'Quarterly' },
 ]
 
-const STATUS_STYLE  = { not_started: 'bg-gray-100 text-gray-600', in_progress: 'bg-blue-100 text-blue-700', completed: 'bg-green-100 text-green-700' }
-const STATUS_LABEL  = { not_started: 'Not Started', in_progress: 'In Progress', completed: 'Completed' }
-const PRIORITY_STYLE = { low: 'bg-gray-100 text-gray-500', medium: 'bg-yellow-100 text-yellow-700', high: 'bg-red-100 text-red-600' }
+const statusOf = (task) => task.status?.value ?? task.status ?? 'not_started'
+const categoryOf = (task) => {
+  const source = `${task.title || ''} ${task.description || ''}`
+  const match = source.match(/\[(Daily|Weekly|Monthly|Quarterly)\]/i)
+  return match ? match[1].toLowerCase() : null
+}
+const displayTitle = (task) => String(task.title || '')
+  .replace(/^\[[A-Za-z]+\]\s*/, '')
+  .replace(/^\d+\.\s*/, '')
+  .trim()
+const sortKey = (task) => {
+  const match = String(task.title || '').match(/(\d+)\./)
+  return match ? Number(match[1]) : 9999
+}
+const noteOf = (task) => {
+  const raw = String(task.description || '').replace(/^\[(Daily|Weekly|Monthly|Quarterly)\]\s*/i, '').trim()
+  if (!raw || /sop$/i.test(raw)) return ''
+  return raw
+}
 
-// ── Task Card ────────────────────────────────────────────────────────────────
-const TaskCard = ({ task, onStatusUpdate, updatingId, onSuccess, borderCls }) => {
-  const overdue    = isOverdue(task.due_date, task.status)
+const STATUS_LABEL = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' }
+
+const toYMD = (value) => {
+  const d = new Date(value)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const dueOf = (task) => String(task.due_date || '').slice(0, 10)
+const formatLong = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-US', {
+  weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+})
+
+const TaskRow = ({ task, onStatusUpdate, onComplete, updatingId, onSuccess, highlighted }) => {
+  const status = statusOf(task)
+  const overdue = isOverdue(task.due_date, task.status)
   const isUpdating = updatingId === task.id
-  const status     = task.status?.value  ?? task.status  ?? 'not_started'
-  const priority   = task.priority?.value ?? task.priority ?? 'medium'
+  const priority = task.priority?.value ?? task.priority
+  const note = noteOf(task)
+  const latest = task.comments?.[task.comments.length - 1]
 
   return (
-    <div className={`bg-white rounded-2xl border border-gray-100 border-l-4 ${borderCls} shadow-sm hover:shadow-md transition-shadow`}>
-      <div className="p-4 pb-3">
-        <div className="flex items-start justify-between gap-2 mb-1.5">
-          <h3 className="font-semibold text-gray-800 text-sm leading-snug flex-1">{CLEAN_TITLE(task.title)}</h3>
-          <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${PRIORITY_STYLE[priority] ?? PRIORITY_STYLE.medium}`}>
-            {priority}
-          </span>
-        </div>
-        {task.description && <p className="text-xs text-gray-400 line-clamp-1 mb-2">{task.description}</p>}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${STATUS_STYLE[status]}`}>
-            {STATUS_LABEL[status] ?? status}
-          </span>
-          {task.due_date && (
-            <span className={`flex items-center gap-1 text-[11px] ${overdue ? 'text-red-500 font-semibold' : 'text-gray-400'}`}>
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              {formatDate(task.due_date)}{overdue && ' · Overdue'}
-            </span>
+    <div id={`task-${task.id}`} className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${highlighted ? 'bg-gray-50 ring-2 ring-inset ring-gray-900' : ''}`}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <p className="font-medium text-gray-900 text-sm truncate">{displayTitle(task)}</p>
+          {priority === 'high' && (
+            <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-red-600">High</span>
           )}
         </div>
+        <p className={`text-xs mt-0.5 ${overdue ? 'text-red-600' : 'text-gray-400'}`}>
+          {STATUS_LABEL[status] || status}
+          {task.due_date ? ` · ${formatDate(task.due_date)}` : ''}
+          {overdue ? ' · Overdue' : ''}
+        </p>
+        {note && <p className="text-xs text-gray-500 mt-1 line-clamp-1">{note}</p>}
+        {latest && (
+          <p className="text-xs text-gray-500 mt-1 line-clamp-1">
+            <span className="text-gray-400">{latest.user?.name}: </span>
+            {latest.comment}
+            {latest.photo_proof && (
+              <a href={resolvePhotoUrl(latest.photo_proof)} target="_blank" rel="noreferrer" className="ml-1 text-gray-700 underline">Photo</a>
+            )}
+          </p>
+        )}
       </div>
-
-      {task.comments?.length > 0 && (
-        <div className="mx-4 mb-3 rounded-xl bg-gray-50 px-3 py-2 border border-gray-100">
-          {task.comments.slice(-1).map(c => (
-            <div key={c.id} className="text-[11px] text-gray-500 flex gap-1 items-start">
-              <span className="font-semibold text-gray-600 shrink-0">{c.user?.name}:</span>
-              <span className="line-clamp-1">{c.comment}</span>
-              {c.photo_proof && (
-                <a href={resolvePhotoUrl(c.photo_proof)} target="_blank" rel="noreferrer" className="ml-1 text-blue-500 underline shrink-0">[photo]</a>
-              )}
-            </div>
-          ))}
-          {task.comments.length > 1 && <p className="text-[10px] text-gray-400 mt-0.5">+{task.comments.length - 1} more</p>}
-        </div>
-      )}
-
-      <div className="px-4 pb-4 flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         {status === 'not_started' && (
-          <button disabled={isUpdating} onClick={() => onStatusUpdate(task.id, 'in_progress')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-60">
-            {isUpdating
-              ? <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
-              : <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>}
-            Start Task
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={() => onStatusUpdate(task.id, 'in_progress')}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            {isUpdating ? 'Starting…' : 'Start'}
           </button>
         )}
-        {status === 'in_progress' && (
-          <button disabled={isUpdating} onClick={() => onStatusUpdate(task.id, 'completed')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-semibold transition-colors disabled:opacity-60">
-            {isUpdating
-              ? <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
-              : <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>}
-            Mark Complete
+        {status !== 'completed' && (
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={() => onComplete(task)}
+            className="px-2.5 py-1.5 text-xs rounded-lg bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-50"
+          >
+            Complete
           </button>
         )}
         {status === 'completed' && (
-          <span className="flex items-center gap-1 text-xs font-semibold text-green-600">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            Completed
-          </span>
+          <span className="text-xs font-medium text-green-700">Done</span>
         )}
-        <TaskCommentBox taskId={task.id} onSuccess={onSuccess} />
+        <TaskCommentBox taskId={task.id} onSuccess={onSuccess} compact />
       </div>
     </div>
   )
 }
 
-// ── Progress bar helper ──────────────────────────────────────────────────────
-const ProgressBar = ({ tasks, colorClass }) => {
-  const done = tasks.filter(t => (t.status?.value ?? t.status) === 'completed').length
-  const pct  = tasks.length ? Math.round((done / tasks.length) * 100) : 0
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 rounded-full bg-white/30">
-        <div className={`h-1.5 rounded-full ${colorClass} transition-all duration-500`} style={{ width: `${pct}%` }} />
-      </div>
-      <span className="text-xs font-bold text-white/90 w-8 text-right">{pct}%</span>
-    </div>
-  )
-}
-
-// ── Empty state ──────────────────────────────────────────────────────────────
-const Empty = ({ msg = 'No tasks here' }) => (
-  <div className="py-10 text-center">
-    <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-3">
-      <svg className="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-      </svg>
-    </div>
-    <p className="text-sm text-gray-400 font-medium">{msg}</p>
-  </div>
+const Empty = ({ message }) => (
+  <p className="px-4 py-10 text-center text-sm text-gray-400">{message}</p>
 )
 
-// ── Page ─────────────────────────────────────────────────────────────────────
 const MyTasksPage = () => {
-  const [tasks,      setTasks]      = useState([])
-  const [loading,    setLoading]    = useState(true)
-  const [statusTab,  setStatusTab]  = useState('')
-  const [sopTab,     setSopTab]     = useState('daily')
+  const [searchParams] = useSearchParams()
+  const focusId = Number(searchParams.get('task')) || null
+  const focusDate = searchParams.get('date')
+  const [tasks, setTasks] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [statusTab, setStatusTab] = useState('')
+  const [sopTab, setSopTab] = useState('daily')
+  const [date, setDate] = useState(() => toYMD(new Date()))
+  const [showOverdue, setShowOverdue] = useState(false)
   const [updatingId, setUpdatingId] = useState(null)
+  const [completeTarget, setCompleteTarget] = useState(null)
+  const [proofComment, setProofComment] = useState('')
+  const [proofPhoto, setProofPhoto] = useState(null)
+  const [proofPreview, setProofPreview] = useState(null)
+  const [proofError, setProofError] = useState('')
+  const [completing, setCompleting] = useState(false)
 
   const fetchTasks = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await getMyTasks(statusTab ? { status: statusTab } : {})
-      setTasks(res.data.data)
-    } catch { toast.error('Failed to load tasks.') }
-    finally  { setLoading(false) }
-  }, [statusTab])
+      const res = await getMyTasks()
+      setTasks(res.data.data || [])
+    } catch {
+      toast.error('Failed to load tasks.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => { fetchTasks() }, [fetchTasks])
+
+  useEffect(() => {
+    if (!focusDate) return
+    setDate(focusDate)
+    setShowOverdue(false)
+    setStatusTab('')
+  }, [focusDate])
+
+  useEffect(() => {
+    if (!focusId || loading) return
+    const task = tasks.find((item) => item.id === focusId)
+    if (!task) return
+    const category = categoryOf(task)
+    if (category) setSopTab(category)
+    if (!focusDate) setDate(dueOf(task))
+    const timer = setTimeout(() => {
+      document.getElementById(`task-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [focusId, focusDate, loading, tasks])
 
   const handleStatusUpdate = async (taskId, status) => {
     setUpdatingId(taskId)
     try {
       await updateMyTaskStatus(taskId, status)
-      toast.success(`Task marked as ${status.replace('_', ' ')}.`)
+      toast.success('Task started.')
       fetchTasks()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update.')
-    } finally { setUpdatingId(null) }
+    } finally {
+      setUpdatingId(null)
+    }
   }
 
-  const sharedProps   = { onStatusUpdate: handleStatusUpdate, updatingId, onSuccess: fetchTasks }
-  const assignedTasks = tasks.filter(t => !SOP_REGEX.test(t.title))
-  const sopTasks      = tasks.filter(t =>  SOP_REGEX.test(t.title))
-  const activeSop     = SOP_TABS.find(s => s.key === sopTab) ?? SOP_TABS[0]
-  const sopFiltered   = sopTasks.filter(t => activeSop.regex.test(t.title))
+  const openComplete = (task) => {
+    setCompleteTarget(task)
+    setProofComment('')
+    setProofPhoto(null)
+    setProofPreview(null)
+    setProofError('')
+  }
 
-  const totalDone = tasks.filter(t => (t.status?.value ?? t.status) === 'completed').length
+  const handleProofFile = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) {
+      setProofError('Photo must be smaller than 5MB.')
+      return
+    }
+    setProofPhoto(file)
+    setProofPreview(URL.createObjectURL(file))
+    setProofError('')
+  }
+
+  const handleComplete = async (e) => {
+    e.preventDefault()
+    if (!proofComment.trim() && !proofPhoto) {
+      setProofError('Add a comment or a photo.')
+      return
+    }
+    setCompleting(true)
+    setProofError('')
+    try {
+      const form = new FormData()
+      if (proofComment.trim()) form.append('comment', proofComment.trim())
+      if (proofPhoto) form.append('photo_proof', proofPhoto)
+      await completeMyTask(completeTarget.id, form)
+      toast.success('Task completed. The admin has been notified.')
+      setCompleteTarget(null)
+      fetchTasks()
+    } catch (err) {
+      setProofError(err.response?.data?.message || 'Failed to complete the task.')
+    } finally {
+      setCompleting(false)
+    }
+  }
+
+  const sharedProps = { onStatusUpdate: handleStatusUpdate, onComplete: openComplete, updatingId, onSuccess: fetchTasks }
+  const today = toYMD(new Date())
+  const overdueTasks = tasks.filter((task) => {
+    const due = dueOf(task)
+    return due && due < today && statusOf(task) !== 'completed'
+  })
+  const scoped = showOverdue ? overdueTasks : tasks.filter((task) => dueOf(task) === date)
+  const visible = statusTab ? scoped.filter((task) => statusOf(task) === statusTab) : scoped
+  const assignedTasks = visible
+    .filter((task) => !categoryOf(task))
+    .sort((a, b) => displayTitle(a).localeCompare(displayTitle(b)))
+  const sopTasks = visible.filter((task) => categoryOf(task))
+  const sopFiltered = sopTasks
+    .filter((task) => categoryOf(task) === sopTab)
+    .sort((a, b) => (
+      showOverdue
+        ? dueOf(a).localeCompare(dueOf(b)) || sortKey(a) - sortKey(b)
+        : sortKey(a) - sortKey(b) || displayTitle(a).localeCompare(displayTitle(b))
+    ))
+
+  const done = scoped.filter((task) => statusOf(task) === 'completed').length
+  const rate = scoped.length ? Math.round((done / scoped.length) * 100) : 0
+  const counts = {
+    '': scoped.length,
+    not_started: scoped.filter((task) => statusOf(task) === 'not_started').length,
+    in_progress: scoped.filter((task) => statusOf(task) === 'in_progress').length,
+    completed: done,
+  }
+  const shiftDate = (days) => {
+    const next = new Date(`${date}T00:00:00`)
+    next.setDate(next.getDate() + days)
+    setDate(toYMD(next))
+    setShowOverdue(false)
+  }
 
   return (
-    <div className="space-y-5">
-
-      {/* ── Header ── */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+    <div className="space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">My Tasks</h1>
-          <p className="text-sm text-gray-500 mt-0.5">View and manage your assigned tasks</p>
+          <h1 className="text-2xl font-semibold text-gray-900">My Tasks</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            {showOverdue ? 'Still open from earlier days' : formatLong(date)}
+          </p>
         </div>
-        {!loading && tasks.length > 0 && (
-          <div className="flex gap-2 flex-wrap">
-            {[
-              { label: `${tasks.length} total`,            dot: 'bg-gray-400' },
-              { label: `${totalDone} done`,                dot: 'bg-green-500' },
-              { label: `${tasks.length - totalDone} left`, dot: 'bg-orange-400' },
-            ].map(({ label, dot }) => (
-              <div key={label} className="flex items-center gap-1.5 px-3 py-1.5 bg-white rounded-xl border border-gray-200 shadow-sm text-xs font-semibold text-gray-600">
-                <span className={`w-2 h-2 rounded-full ${dot}`} /> {label}
-              </div>
-            ))}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" onClick={() => shiftDate(-1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Prev</button>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => { if (e.target.value) { setDate(e.target.value); setShowOverdue(false) } }}
+            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
+          />
+          <button type="button" onClick={() => shiftDate(1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Next</button>
+          {date !== today && !showOverdue && (
+            <button type="button" onClick={() => { setDate(today); setShowOverdue(false) }} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
+          )}
+          {overdueTasks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOverdue((open) => !open)}
+              className={`px-3 py-2 text-sm rounded-lg border ${showOverdue ? 'bg-red-50 border-red-200 text-red-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+            >
+              Overdue {overdueTasks.length}
+            </button>
+          )}
+        </div>
+        <div className="lg:w-64">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-xs font-medium text-gray-500">Completion</p>
+            <p className="text-sm font-semibold text-gray-900 tabular-nums">{rate}%</p>
           </div>
-        )}
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+            <div className="h-full bg-gray-900 rounded-full" style={{ width: `${rate}%` }} />
+          </div>
+          <p className="text-xs text-gray-400 mt-1.5 tabular-nums">
+            {done} of {scoped.length} {showOverdue ? 'overdue' : 'due this day'}
+          </p>
+        </div>
       </div>
 
-      {/* ── Status filter ── */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
-        {STATUS_TABS.map(tab => (
-          <button key={tab.value} onClick={() => setStatusTab(tab.value)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-              statusTab === tab.value ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+      <div className="flex gap-1 overflow-x-auto">
+        {[
+          { label: 'All', value: '' },
+          { label: 'Not started', value: 'not_started' },
+          { label: 'In progress', value: 'in_progress' },
+          { label: 'Completed', value: 'completed' },
+        ].map((tab) => (
+          <button
+            key={tab.label}
+            type="button"
+            onClick={() => setStatusTab(tab.value)}
+            className={`px-3 py-1.5 rounded-lg text-sm whitespace-nowrap ${
+              statusTab === tab.value ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}
+          >
             {tab.label}
+            <span className={`ml-1.5 tabular-nums ${statusTab === tab.value ? 'text-white/70' : 'text-gray-400'}`}>{counts[tab.value]}</span>
           </button>
         ))}
       </div>
 
       {loading ? <Spinner centered /> : (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_2fr] gap-5 items-start">
-
-          {/* ══════════════════════════════════════════════════
-              LEFT PANEL — Directly assigned by admin
-          ══════════════════════════════════════════════════ */}
-          <div className="rounded-2xl overflow-hidden shadow-sm border border-rose-100">
-            {/* Panel header */}
-            <div className="bg-gradient-to-r from-rose-600 to-rose-500 px-5 py-4">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-white font-bold text-sm">Assigned to Me</p>
-                  <p className="text-white/70 text-[11px]">Directly assigned by admin</p>
-                </div>
+        <div className="grid grid-cols-1 xl:grid-cols-[340px_1fr] gap-5 items-start">
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-gray-900">Assigned</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Given to you directly</p>
               </div>
-              <ProgressBar tasks={assignedTasks} colorClass="bg-white" />
+              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
             </div>
-
-            {/* Task list */}
-            <div className="bg-rose-50/40 p-4 space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
               {assignedTasks.length === 0
-                ? <Empty msg="No assigned tasks" />
-                : assignedTasks.map(t => (
-                    <TaskCard key={t.id} task={t} borderCls="border-l-rose-500" {...sharedProps} />
-                  ))
-              }
+                ? <Empty message="No assigned tasks" />
+                : assignedTasks.map((task) => <TaskRow key={task.id} task={task} highlighted={task.id === focusId} {...sharedProps} />)}
             </div>
-          </div>
+          </section>
 
-          {/* ══════════════════════════════════════════════════
-              RIGHT PANEL — Auto-assigned SOP tasks
-          ══════════════════════════════════════════════════ */}
-          <div className="rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-            {/* Panel header */}
-            <div className={`bg-gradient-to-r ${
-                sopTab === 'daily'     ? 'from-blue-700 to-blue-500'     :
-                sopTab === 'weekly'    ? 'from-violet-700 to-violet-500'  :
-                sopTab === 'monthly'   ? 'from-amber-600 to-amber-400'    :
-                                        'from-emerald-700 to-emerald-500'
-              } px-5 pt-4 pb-0`}>
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                  </svg>
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 pt-3 border-b border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-900">Routine</h2>
+                  <p className="text-xs text-gray-400 mt-0.5">Daily, weekly, monthly, and quarterly work</p>
                 </div>
-                <div className="flex-1">
-                  <p className="text-white font-bold text-sm">SOP Tasks</p>
-                  <p className="text-white/70 text-[11px]">Auto-assigned recurring tasks</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-white font-bold text-sm">{sopFiltered.length}</p>
-                  <p className="text-white/70 text-[11px]">tasks</p>
-                </div>
+                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{sopFiltered.length}</span>
               </div>
-              <ProgressBar tasks={sopFiltered} colorClass="bg-white" />
-
-              {/* SOP sub-tabs */}
-              <div className="flex gap-1 mt-3">
-                {SOP_TABS.map(tab => {
-                  const count   = sopTasks.filter(t => tab.regex.test(t.title)).length
-                  const isActive = sopTab === tab.key
+              <div className="flex gap-4 mt-3 overflow-x-auto">
+                {SOP_TABS.map((tab) => {
+                  const count = sopTasks.filter((task) => categoryOf(task) === tab.key).length
+                  const active = sopTab === tab.key
                   return (
-                    <button key={tab.key} onClick={() => setSopTab(tab.key)}
-                      className={`flex-1 flex flex-col items-center py-2 px-1 rounded-t-xl text-xs font-bold transition-all ${
-                        isActive ? 'bg-white text-gray-800' : 'text-white/80 hover:bg-white/10'}`}>
-                      <span>{tab.label}</span>
-                      <span className={`text-[10px] font-semibold mt-0.5 ${isActive ? 'text-gray-500' : 'text-white/60'}`}>
-                        {count}
-                      </span>
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setSopTab(tab.key)}
+                      className={`pb-2.5 text-sm whitespace-nowrap border-b-2 ${
+                        active ? 'border-gray-900 text-gray-900 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'
+                      }`}
+                    >
+                      {tab.label}
+                      <span className="ml-1.5 text-xs text-gray-400 tabular-nums">{count}</span>
                     </button>
                   )
                 })}
               </div>
             </div>
-
-            {/* Task grid */}
-            <div className="bg-gray-50 p-4 max-h-[70vh] overflow-y-auto">
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
               {sopFiltered.length === 0
-                ? <Empty msg={`No ${activeSop.label.toLowerCase()} tasks`} />
-                : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {sopFiltered.map(t => (
-                      <TaskCard key={t.id} task={t} borderCls={activeSop.border} {...sharedProps} />
-                    ))}
-                  </div>
-                )
-              }
+                ? <Empty message={`No ${sopTab} tasks`} />
+                : sopFiltered.map((task) => <TaskRow key={task.id} task={task} highlighted={task.id === focusId} {...sharedProps} />)}
             </div>
-          </div>
-
+          </section>
         </div>
       )}
+
+      <Modal
+        isOpen={!!completeTarget}
+        onClose={() => !completing && setCompleteTarget(null)}
+        title="Complete task"
+        size="md"
+      >
+        <form onSubmit={handleComplete} className="space-y-4">
+          <p className="text-sm text-gray-800">{completeTarget ? displayTitle(completeTarget) : ''}</p>
+          <p className="text-xs text-gray-400">Add a comment or a photo. The admin is notified with what you send.</p>
+          {proofError && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">{proofError}</div>
+          )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Comment</label>
+            <textarea
+              value={proofComment}
+              onChange={(e) => setProofComment(e.target.value)}
+              rows={3}
+              placeholder="What did you finish?"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300 resize-none"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Photo</label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/jpg"
+              capture="environment"
+              onChange={handleProofFile}
+              className="w-full text-sm text-gray-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-gray-100 file:text-gray-700"
+            />
+            {proofPreview && (
+              <img src={proofPreview} alt="Proof preview" className="mt-3 w-full max-h-48 object-contain rounded-lg border border-gray-200 bg-gray-50" />
+            )}
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={completing}
+              onClick={() => setCompleteTarget(null)}
+              className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={completing}
+              className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-60"
+            >
+              {completing ? 'Sending…' : 'Complete and notify'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

@@ -9,7 +9,7 @@ const StaffLayout = () => {
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar role="staff" />
-      <div className="flex-1 ml-56 min-h-screen flex flex-col">
+      <div className="flex-1 min-w-0 ml-56 min-h-screen flex flex-col">
         {/* Top bar with notification bell */}
         <header className="sticky top-0 z-30 bg-white border-b border-gray-100 px-6 py-2.5 flex items-center justify-between shadow-sm">
           <p className="text-sm font-semibold text-gray-700">

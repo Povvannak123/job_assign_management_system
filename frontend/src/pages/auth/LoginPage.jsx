@@ -78,20 +78,23 @@ const LoginPage = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-red-100 mb-1.5">
-                Username
+              <label htmlFor="staff_id" className="block text-sm font-medium text-red-100 mb-1.5">
+                Staff ID
               </label>
               <input
-                id="username"
+                id="staff_id"
                 name="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. 03593"
+                placeholder="e.g. 00002"
                 required
                 autoComplete="username"
                 className="w-full px-4 py-2.5 bg-white/10 border border-white/25 rounded-lg text-white placeholder-red-300/60 focus:outline-none focus:ring-2 focus:ring-white/60 focus:border-transparent text-sm"
               />
+              <p className="mt-1.5 text-xs text-red-200/70">
+                Use the Staff ID from the Staff page
+              </p>
             </div>
 
             <div>

@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,16 +37,16 @@ class UserController extends Controller
 
         $users = $query->orderByRaw("CASE WHEN role = 'admin' THEN 0 ELSE 1 END")
                        ->orderBy('name')
-                       ->paginate(15);
+                       ->get();
 
         return response()->json([
             'success' => true,
-            'data'    => $users->items(),
+            'data'    => $users,
             'meta'    => [
-                'total'        => $users->total(),
-                'per_page'     => $users->perPage(),
-                'current_page' => $users->currentPage(),
-                'last_page'    => $users->lastPage(),
+                'total'        => $users->count(),
+                'per_page'     => $users->count(),
+                'current_page' => 1,
+                'last_page'    => 1,
             ],
         ]);
     }
@@ -200,6 +201,22 @@ class UserController extends Controller
             $data['avatar'] = null;
         }
 
+        // Prevent downgrading the last admin to staff
+        if (
+            isset($data['role']) &&
+            $data['role'] === 'staff' &&
+            $user->role === UserRole::ADMIN
+        ) {
+            $adminCount = User::where('role', UserRole::ADMIN)->count();
+            if ($adminCount <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot change the last admin\'s role. Promote another user to admin first.',
+                    'errors'  => ['role' => ['This is the last admin account.']],
+                ], 403);
+            }
+        }
+
         try {
             $user->update($data);
         } catch (QueryException $e) {
@@ -227,11 +244,40 @@ class UserController extends Controller
         ]);
     }
 
-    public function destroy(User $user)
+    public function destroy(Request $request, User $user)
     {
+        // Prevent self-deletion
+        if ($request->user()->id === $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot delete your own account.',
+            ], 403);
+        }
+
+        // Prevent deleting the last admin
+        if ($user->role === UserRole::ADMIN) {
+            $adminCount = User::where('role', UserRole::ADMIN)->count();
+            if ($adminCount <= 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot delete the last admin account. Promote another user to admin first.',
+                ], 403);
+            }
+        }
+
         try {
-            $user->delete();
+            DB::transaction(function () use ($user) {
+                $user->tokens()->delete();
+                // Keep their assigned tasks, but drop the link so the name cannot linger.
+                $user->assignedTasks()->update(['assigned_to' => null]);
+                $user->taskComments()->delete();
+                $user->taskTemplateItems()->delete();
+                $user->createdTasks()->delete();
+                $user->delete();
+            });
         } catch (QueryException $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete this user. They may have linked records.',

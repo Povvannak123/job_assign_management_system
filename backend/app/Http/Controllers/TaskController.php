@@ -105,7 +105,7 @@ class TaskController extends Controller
             ]);
         }
 
-        if ($task->assigned_to) {
+        if ($task->assigned_to && $task->wasAddedToday()) {
             $staff = User::find($task->assigned_to);
             if ($staff) {
                 $staff->notify(new TaskAssignedNotification(

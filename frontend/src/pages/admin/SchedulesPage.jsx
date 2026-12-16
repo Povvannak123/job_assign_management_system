@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import FeaturePage from '../../components/layout/FeaturePage'
-import Badge from '../../components/ui/Badge'
 import Spinner from '../../components/ui/Spinner'
 import { getUsers } from '../../api/userApi'
 
@@ -84,11 +83,7 @@ const jsToDayIdx = (jsDay) => (jsDay === 0 ? 6 : jsDay - 1)
 // ─── Day-Off / Weekend badge ───────────────────────────────────────────────────
 
 const OffBadge = () => (
-  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border border-dashed bg-slate-50 text-slate-400 border-slate-200">
-    <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-        d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-    </svg>
+  <span className="inline-flex items-center px-2 py-1 rounded-lg text-xs font-medium border border-dashed bg-red-50 text-red-600 border-red-200">
     Day Off
   </span>
 )
@@ -210,10 +205,7 @@ const ShiftCalendarContent = () => {
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <p className="text-gray-400 text-xs truncate">{row.position}</p>
                         {row.dayOffLabel && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-400 font-medium whitespace-nowrap">
-                            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                            </svg>
+                          <span className="text-[10px] text-red-600 font-medium whitespace-nowrap">
                             Off: {row.dayOffLabel}
                           </span>
                         )}
@@ -285,139 +277,10 @@ const ShiftCalendarContent = () => {
           <span className="text-xs text-gray-500">Today</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-slate-200 bg-slate-50 text-slate-400 text-xs">
-            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-            </svg>
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-dashed border-red-200 bg-red-50 text-red-600 text-xs">
             Day Off
           </span>
         </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── Leave Requests ────────────────────────────────────────────────────────────
-
-const LEAVE = [
-  { staff: 'David Brown',   type: 'Annual Leave', from: '15 May 2026', to: '17 May 2026', days: 3, status: 'Pending',  note: 'Family trip' },
-  { staff: 'Eva Martinez',  type: 'Sick Leave',   from: '13 May 2026', to: '13 May 2026', days: 1, status: 'Approved', note: 'Medical certificate attached' },
-  { staff: 'Carol White',   type: 'Annual Leave', from: '20 May 2026', to: '22 May 2026', days: 3, status: 'Approved', note: '' },
-  { staff: 'Bob Smith',     type: 'Emergency',    from: '10 May 2026', to: '10 May 2026', days: 1, status: 'Approved', note: 'Family emergency' },
-  { staff: 'Alice Johnson', type: 'Annual Leave', from: '25 May 2026', to: '28 May 2026', days: 4, status: 'Pending',  note: '' },
-]
-
-const statusBadge = (s) => {
-  if (s === 'Approved') return <Badge variant="green">Approved</Badge>
-  if (s === 'Rejected') return <Badge variant="red">Rejected</Badge>
-  return <Badge variant="yellow">Pending</Badge>
-}
-
-const LeaveRequestsContent = () => (
-  <div className="p-5">
-    <div className="flex items-center justify-between mb-4">
-      <h4 className="font-semibold text-gray-700">Leave Requests</h4>
-      <button className="px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors">+ New Request</button>
-    </div>
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="bg-gray-50 border-b border-gray-100">
-            {['Staff', 'Type', 'From', 'To', 'Days', 'Note', 'Status', 'Action'].map((h) => (
-              <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-50">
-          {LEAVE.map((r, i) => (
-            <tr key={i} className="hover:bg-gray-50/50">
-              <td className="px-4 py-3 font-medium text-gray-800">{r.staff}</td>
-              <td className="px-4 py-3 text-gray-600 text-xs">{r.type}</td>
-              <td className="px-4 py-3 text-gray-500 text-xs">{r.from}</td>
-              <td className="px-4 py-3 text-gray-500 text-xs">{r.to}</td>
-              <td className="px-4 py-3 text-center font-semibold text-gray-700">{r.days}</td>
-              <td className="px-4 py-3 text-gray-400 text-xs italic">{r.note || '—'}</td>
-              <td className="px-4 py-3">{statusBadge(r.status)}</td>
-              <td className="px-4 py-3">
-                {r.status === 'Pending' ? (
-                  <div className="flex items-center gap-1">
-                    <button className="text-xs px-2 py-1 bg-green-50 text-green-600 hover:bg-green-100 rounded-md font-medium">Approve</button>
-                    <button className="text-xs px-2 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-md font-medium">Reject</button>
-                  </div>
-                ) : (
-                  <span className="text-gray-300 text-xs">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
-)
-
-// ─── Roster View ───────────────────────────────────────────────────────────────
-
-const RosterViewContent = () => {
-  const [staffList, setStaffList] = useState([])
-  const [loading, setLoading]    = useState(true)
-
-  useEffect(() => {
-    getUsers()
-      .then((res) => setStaffList(res.data.data ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false))
-  }, [])
-
-  if (loading) return <div className="flex items-center justify-center py-16"><Spinner /></div>
-
-  return (
-    <div className="p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h4 className="font-semibold text-gray-700">Staff Roster</h4>
-        <span className="text-xs bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full">{staffList.length} staff</span>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-gray-50 border-b border-gray-100">
-              {['Staff Member', 'Position', 'Store', 'Shift', 'Day Off', 'Status'].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {staffList.map((s) => (
-              <tr key={s.id} className="hover:bg-gray-50/50">
-                <td className="px-4 py-3 font-medium text-gray-800">{s.name}</td>
-                <td className="px-4 py-3 text-gray-600 text-xs">{s.position || <span className="text-gray-300">—</span>}</td>
-                <td className="px-4 py-3 text-gray-600 text-xs">{s.store_name || <span className="text-gray-300">—</span>}</td>
-                <td className="px-4 py-3">
-                  {s.shift ? (
-                    <Badge variant={s.shift === 'Morning' ? 'yellow' : 'blue'}>{s.shift}</Badge>
-                  ) : (
-                    <span className="text-gray-300">—</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  {s.day_off ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-500 font-medium">
-                      <svg className="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                      </svg>
-                      {s.day_off}
-                    </span>
-                  ) : (
-                    <span className="text-gray-300">—</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge variant={s.is_active ? 'green' : 'red'}>{s.is_active ? 'Active' : 'Absent'}</Badge>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   )
@@ -438,8 +301,6 @@ const SchedulesPage = () => (
     }
     tabs={[
       { label: 'Shift Calendar', content: <ShiftCalendarContent /> },
-      { label: 'Leave Requests', content: <LeaveRequestsContent /> },
-      { label: 'Roster View',    content: <RosterViewContent /> },
     ]}
   />
 )

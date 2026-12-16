@@ -81,23 +81,15 @@ php artisan cache:clear 2>/dev/null || true
 # Create the public storage symlink so uploaded files are web-accessible
 php artisan storage:link --force 2>/dev/null || true
 
-# Always sync default users (updateOrCreate — safe to run every boot)
+# Sync the admin account. Sample staff are created only when none exist, so a deleted staff member stays deleted.
 echo "Syncing default user accounts..."
-php artisan db:seed --class=Database\\Seeders\\UserSeeder --force
+php artisan db:seed --class=Database\\Seeders\\UserSeeder --force || echo "UserSeeder encountered errors — continuing."
 
 # Seed sample tasks only on a fresh database
 echo "Checking if database needs task seeding..."
-USER_COUNT=$(php -r "
-require __DIR__.'/vendor/autoload.php';
-\$app = require_once __DIR__.'/bootstrap/app.php';
-\$kernel = \$app->make(Illuminate\Contracts\Console\Kernel::class);
-\$kernel->bootstrap();
-echo App\Models\User::count();
-" 2>/dev/null || echo "0")
-
 TASK_COUNT=$(php -r "
-require __DIR__.'/vendor/autoload.php';
-\$app = require_once __DIR__.'/bootstrap/app.php';
+require '/var/www/html/vendor/autoload.php';
+\$app = require_once '/var/www/html/bootstrap/app.php';
 \$kernel = \$app->make(Illuminate\Contracts\Console\Kernel::class);
 \$kernel->bootstrap();
 echo App\Models\Task::count();
@@ -105,7 +97,7 @@ echo App\Models\Task::count();
 
 if [ "$TASK_COUNT" = "0" ]; then
     echo "Seeding sample tasks..."
-    php artisan db:seed --class=Database\\Seeders\\TaskSeeder --force
+    php artisan db:seed --class=Database\\Seeders\\TaskSeeder --force || echo "TaskSeeder encountered errors — continuing."
 else
     echo "Tasks already seeded (${TASK_COUNT} found) — skipping."
 fi

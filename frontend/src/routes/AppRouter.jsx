@@ -18,10 +18,7 @@ import SchedulesPage from '../pages/admin/SchedulesPage'
 import IncidentsPage from '../pages/admin/IncidentsPage'
 import DepartmentsPage from '../pages/admin/DepartmentsPage'
 import InventoryPage from '../pages/admin/InventoryPage'
-import AttendancePage from '../pages/admin/AttendancePage'
-import AnnouncementsPage from '../pages/admin/AnnouncementsPage'
 import PerformancePage from '../pages/admin/PerformancePage'
-import AuditLogPage from '../pages/admin/AuditLogPage'
 import ComingSoonPage from '../pages/admin/ComingSoonPage'
 import SettingsPage from '../pages/admin/SettingsPage'
 import StaffDashboard from '../pages/staff/StaffDashboard'
@@ -70,10 +67,7 @@ const AppRouter = () => {
           <Route path="incidents"     element={<IncidentsPage />} />
           <Route path="departments"   element={<DepartmentsPage />} />
           <Route path="inventory"     element={<InventoryPage />} />
-          <Route path="attendance"    element={<AttendancePage />} />
           <Route path="performance"   element={<PerformancePage />} />
-          <Route path="announcements" element={<AnnouncementsPage />} />
-          <Route path="audit-log"     element={<AuditLogPage />} />
           <Route path="settings"      element={<SettingsPage />} />
         </Route>
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class AuthController extends Controller
 {
@@ -98,6 +99,42 @@ class AuthController extends Controller
                 'location_row' => $user->location_row,
                 'day_off'      => $user->day_off,
             ],
+        ]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+
+        $request->validate([
+            'name'         => 'sometimes|string|max:50',
+            'email'        => 'sometimes|email|unique:users,email,' . $user->id,
+            'phone_number' => 'nullable|string|max:20',
+            'password'     => 'nullable|string|min:6',
+            'avatar'       => 'nullable|image|max:4096',
+            'remove_avatar'=> 'nullable|string',
+        ]);
+
+        $data = $request->only(['name', 'email', 'phone_number']);
+
+        if ($request->filled('password')) {
+            $data['password'] = Hash::make($request->password);
+        }
+
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar) Storage::disk('public')->delete($user->avatar);
+            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
+        } elseif ($request->input('remove_avatar') === '1') {
+            if ($user->avatar) Storage::disk('public')->delete($user->avatar);
+            $data['avatar'] = null;
+        }
+
+        $user->update($data);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profile updated successfully.',
+            'data'    => $user->fresh(),
         ]);
     }
 }

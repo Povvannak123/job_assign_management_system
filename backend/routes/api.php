@@ -22,6 +22,7 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/profile', [AuthController::class, 'updateProfile']);
 
         // Admin-only routes
         Route::middleware('admin')->group(function () {
@@ -59,6 +60,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('staff')->group(function () {
             Route::get('/my-tasks', [StaffTaskController::class, 'index']);
             Route::put('/my-tasks/{id}/status', [StaffTaskController::class, 'updateStatus']);
+            Route::post('/my-tasks/{id}/complete', [StaffTaskController::class, 'complete']);
             Route::post('/my-tasks/{id}/comment', [CommentController::class, 'store']);
         });
     });

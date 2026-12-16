@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext'
 import { getSettings, updateSettings, updateProfile, updatePassword } from '../../api/settingsApi'
@@ -45,7 +44,6 @@ const FormField = ({ label, required, hint, error, children }) => (
 )
 
 const inputCls = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-red-400 transition-colors bg-white placeholder-gray-400'
-const selectCls = `${inputCls} appearance-none cursor-pointer`
 
 const SectionCard = ({ title, subtitle, icon, children, action }) => (
   <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
@@ -100,58 +98,6 @@ const SaveButton = ({ loading, onClick, label = 'Save Changes' }) => (
   </button>
 )
 
-// ── Tab definitions ───────────────────────────────────────────────────────────
-
-const TABS = [
-  { id: 'account',  label: 'Account & Profile',    icon: ICONS.user },
-  { id: 'store',    label: 'Store Configuration',  icon: ICONS.store },
-  { id: 'roles',    label: 'Roles & Permissions',  icon: ICONS.shield },
-  { id: 'tasks',    label: 'Task & SOP Settings',  icon: ICONS.task },
-  { id: 'inventory',label: 'Inventory Settings',   icon: ICONS.box },
-  { id: 'system',   label: 'System',               icon: ICONS.cog },
-]
-
-// ── Role definitions (static reference) ──────────────────────────────────────
-
-const ROLES_DEF = [
-  {
-    name: 'Admin (Store Head)',
-    color: 'bg-red-100 text-red-700',
-    badge: 'bg-red-500',
-    permissions: ['Assign & manage all tasks', 'Create/edit/deactivate staff', 'View all reports & audit logs', 'Configure system settings', 'Manage SOP templates'],
-  },
-  {
-    name: 'Supervisor',
-    color: 'bg-orange-100 text-orange-700',
-    badge: 'bg-orange-500',
-    permissions: ['Assign tasks within department', 'View department reports', 'Approve task completion', 'Manage department schedules'],
-  },
-  {
-    name: 'Stock Officer',
-    color: 'bg-blue-100 text-blue-700',
-    badge: 'bg-blue-500',
-    permissions: ['View & complete assigned tasks', 'Update task status & add comments', 'Log inventory checks', 'Upload proof photos'],
-  },
-  {
-    name: 'Receiver',
-    color: 'bg-green-100 text-green-700',
-    badge: 'bg-green-500',
-    permissions: ['Receive goods & update records', 'View assigned receiving tasks', 'Report discrepancies'],
-  },
-  {
-    name: 'Cashier',
-    color: 'bg-purple-100 text-purple-700',
-    badge: 'bg-purple-500',
-    permissions: ['View assigned cashier tasks', 'Update task status', 'Report incidents'],
-  },
-  {
-    name: 'Trainee',
-    color: 'bg-gray-100 text-gray-700',
-    badge: 'bg-gray-400',
-    permissions: ['View assigned tasks only', 'Update task status'],
-  },
-]
-
 // ── Password strength helper ──────────────────────────────────────────────────
 
 const pwStrength = (pw) => {
@@ -170,9 +116,6 @@ const pwStrength = (pw) => {
 
 const SettingsPage = () => {
   const { user } = useAuth()
-  const [activeTab, setActiveTab] = useState('account')
-  const [settings, setSettings] = useState({})
-  const [loadingSettings, setLoadingSettings] = useState(true)
 
   // Account tab state
   const [profile, setProfile] = useState({ name: '', email: '', phone_number: '', position: '' })
@@ -186,18 +129,6 @@ const SettingsPage = () => {
   const [showPw, setShowPw] = useState({ current: false, new: false, confirm: false })
   const [savingPw, setSavingPw] = useState(false)
 
-  // Store tab state
-  const [store, setStore] = useState({
-    'store.name': '', 'store.branch': '', 'store.address': '',
-    'store.operating_hours_open': '07:00', 'store.operating_hours_close': '22:00',
-  })
-  const [shifts, setShifts] = useState({
-    'shift.morning_start': '06:00', 'shift.morning_end': '14:00',
-    'shift.afternoon_start': '14:00', 'shift.afternoon_end': '22:00',
-    'shift.night_start': '22:00', 'shift.night_end': '06:00',
-  })
-  const [savingStore, setSavingStore] = useState(false)
-
   // Notifications tab state (inside Account tab)
   const [notif, setNotif] = useState({
     'notifications.task_assigned': true,
@@ -205,27 +136,6 @@ const SettingsPage = () => {
     'notifications.daily_summary': false,
   })
   const [savingNotif, setSavingNotif] = useState(false)
-
-  // Tasks tab state
-  const [taskConf, setTaskConf] = useState({
-    'tasks.auto_assign_enabled': true,
-    'tasks.default_priority': 'medium',
-    'tasks.sod_time': '08:00',
-    'tasks.eod_time': '20:00',
-  })
-  const [savingTasks, setSavingTasks] = useState(false)
-
-  // Inventory tab state
-  const [inv, setInv] = useState({
-    'inventory.expiry_alert_days': '3',
-    'inventory.stocktake_frequency': 'weekly',
-    'inventory.fefo_enabled': true,
-    'inventory.min_stock_alert': true,
-  })
-  const [savingInv, setSavingInv] = useState(false)
-
-  // System tab state
-  const [sysConf, setSysConf] = useState({ 'system.support_email': '', 'system.app_version': '1.0.0' })
 
   // ── Load ──────────────────────────────────────────────────────────────────
 
@@ -242,62 +152,17 @@ const SettingsPage = () => {
   }, [user])
 
   useEffect(() => {
-    setLoadingSettings(true)
     getSettings()
       .then(res => {
         const data = res.data.data || {}
-        setSettings(data)
-
-        const s = data.store || {}
-        setStore({
-          'store.name':                  s['store.name']                 ?? 'Lucky Superstore',
-          'store.branch':                s['store.branch']               ?? '',
-          'store.address':               s['store.address']              ?? '',
-          'store.operating_hours_open':  s['store.operating_hours_open'] ?? '07:00',
-          'store.operating_hours_close': s['store.operating_hours_close']?? '22:00',
-        })
-
-        const sh = data.shift || {}
-        setShifts({
-          'shift.morning_start':   sh['shift.morning_start']   ?? '06:00',
-          'shift.morning_end':     sh['shift.morning_end']     ?? '14:00',
-          'shift.afternoon_start': sh['shift.afternoon_start'] ?? '14:00',
-          'shift.afternoon_end':   sh['shift.afternoon_end']   ?? '22:00',
-          'shift.night_start':     sh['shift.night_start']     ?? '22:00',
-          'shift.night_end':       sh['shift.night_end']       ?? '06:00',
-        })
-
         const n = data.notifications || {}
         setNotif({
           'notifications.task_assigned':  n['notifications.task_assigned']  !== '0',
           'notifications.task_overdue':   n['notifications.task_overdue']   !== '0',
           'notifications.daily_summary':  n['notifications.daily_summary']  === '1',
         })
-
-        const t = data.tasks || {}
-        setTaskConf({
-          'tasks.auto_assign_enabled': t['tasks.auto_assign_enabled'] !== '0',
-          'tasks.default_priority':    t['tasks.default_priority']    ?? 'medium',
-          'tasks.sod_time':            t['tasks.sod_time']            ?? '08:00',
-          'tasks.eod_time':            t['tasks.eod_time']            ?? '20:00',
-        })
-
-        const i = data.inventory || {}
-        setInv({
-          'inventory.expiry_alert_days':   i['inventory.expiry_alert_days']   ?? '3',
-          'inventory.stocktake_frequency': i['inventory.stocktake_frequency'] ?? 'weekly',
-          'inventory.fefo_enabled':        i['inventory.fefo_enabled']        !== '0',
-          'inventory.min_stock_alert':     i['inventory.min_stock_alert']     !== '0',
-        })
-
-        const sys = data.system || {}
-        setSysConf({
-          'system.app_version':   sys['system.app_version']   ?? '1.0.0',
-          'system.support_email': sys['system.support_email'] ?? '',
-        })
       })
       .catch(() => toast.error('Could not load settings.'))
-      .finally(() => setLoadingSettings(false))
   }, [])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -387,40 +252,10 @@ const SettingsPage = () => {
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="text-sm text-gray-500 mt-1">Manage system preferences, store configuration, and account settings.</p>
+        <p className="text-sm text-gray-500 mt-1">Manage your account.</p>
       </div>
 
-      {/* Tab navigation */}
-      <div className="flex gap-1 flex-wrap mb-6 bg-gray-100 rounded-xl p-1">
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === tab.id
-                ? 'bg-white text-red-600 shadow-sm'
-                : 'text-gray-500 hover:text-gray-700 hover:bg-white/60'
-            }`}
-          >
-            <Icon path={tab.icon} className="w-4 h-4" />
-            <span className="hidden sm:inline">{tab.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {loadingSettings && activeTab !== 'account' && (
-        <div className="flex items-center justify-center py-20 text-gray-400">
-          <svg className="w-6 h-6 animate-spin mr-3" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          Loading settings…
-        </div>
-      )}
-
-      {/* ── Tab: Account & Profile ─────────────────────────────────────────── */}
-      {activeTab === 'account' && (
-        <div className="space-y-6">
+      <div className="space-y-6">
           {/* Profile */}
           <SectionCard
             title="Admin Profile"
@@ -578,388 +413,6 @@ const SettingsPage = () => {
             </div>
           </SectionCard>
         </div>
-      )}
-
-      {/* ── Tab: Store Configuration ──────────────────────────────────────── */}
-      {activeTab === 'store' && !loadingSettings && (
-        <div className="space-y-6">
-          <SectionCard
-            title="Store Information"
-            subtitle="Basic details about your store branch."
-            icon={<Icon path={ICONS.store} className="w-4 h-4" />}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField label="Store Name" required>
-                <input className={inputCls} value={store['store.name']} onChange={e => setStore(s => ({ ...s, 'store.name': e.target.value }))} placeholder="e.g. Lucky Superstore" />
-              </FormField>
-              <FormField label="Branch Name">
-                <input className={inputCls} value={store['store.branch']} onChange={e => setStore(s => ({ ...s, 'store.branch': e.target.value }))} placeholder="e.g. Main Branch, Branch 2" />
-              </FormField>
-              <div className="sm:col-span-2">
-                <FormField label="Address">
-                  <textarea className={inputCls + ' resize-none'} rows={2} value={store['store.address']} onChange={e => setStore(s => ({ ...s, 'store.address': e.target.value }))} placeholder="Full store address" />
-                </FormField>
-              </div>
-              <FormField label="Operating Hours — Open" hint="24-hour format (HH:MM)">
-                <input className={inputCls} type="time" value={store['store.operating_hours_open']} onChange={e => setStore(s => ({ ...s, 'store.operating_hours_open': e.target.value }))} />
-              </FormField>
-              <FormField label="Operating Hours — Close" hint="24-hour format (HH:MM)">
-                <input className={inputCls} type="time" value={store['store.operating_hours_close']} onChange={e => setStore(s => ({ ...s, 'store.operating_hours_close': e.target.value }))} />
-              </FormField>
-            </div>
-            <div className="flex justify-end mt-5 pt-4 border-t border-gray-100">
-              <SaveButton loading={savingStore} onClick={() => bulkSave({ ...store, ...shifts }, 'store', setSavingStore)} />
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Shift Schedules"
-            subtitle="Define SOD/EOD times for each shift pattern."
-            icon={<Icon path={ICONS.clock} className="w-4 h-4" />}
-          >
-            <div className="space-y-4">
-              {[
-                { label: 'Morning / Afternoon Shift', startKey: 'shift.morning_start', endKey: 'shift.morning_end', color: 'bg-yellow-400' },
-                { label: 'Afternoon / Night Shift',   startKey: 'shift.afternoon_start', endKey: 'shift.afternoon_end', color: 'bg-orange-400' },
-                { label: 'Night / Closing Shift',     startKey: 'shift.night_start', endKey: 'shift.night_end', color: 'bg-indigo-500' },
-              ].map(sh => (
-                <div key={sh.label} className="flex items-center gap-4 p-3 rounded-xl bg-gray-50 border border-gray-100">
-                  <div className={`w-2.5 h-10 rounded-full ${sh.color} flex-shrink-0`} />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-700 mb-2">{sh.label}</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs text-gray-500 mb-1">Start (SOD)</label>
-                        <input className={inputCls} type="time" value={shifts[sh.startKey]} onChange={e => setShifts(s => ({ ...s, [sh.startKey]: e.target.value }))} />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-gray-500 mb-1">End (EOD)</label>
-                        <input className={inputCls} type="time" value={shifts[sh.endKey]} onChange={e => setShifts(s => ({ ...s, [sh.endKey]: e.target.value }))} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end mt-5 pt-4 border-t border-gray-100">
-              <SaveButton loading={savingStore} onClick={() => bulkSave(shifts, 'shift', setSavingStore)} />
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Departments / Sections"
-            subtitle="Manage store sections and their assigned positions."
-            icon={<Icon path={ICONS.store} className="w-4 h-4" />}
-            action={
-              <Link to="/admin/departments" className="text-xs text-red-600 hover:underline font-medium flex items-center gap-1">
-                Manage Departments
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            }
-          >
-            <div className="flex flex-wrap gap-2">
-              {['Dry Goods', 'Fresh', 'Produce', 'Bakery', 'Cashier', 'Warehouse', 'Security', 'Cleaning', 'Customer Service', 'Pharmacy', 'Electronics', 'Administration'].map(dept => (
-                <span key={dept} className="px-3 py-1 rounded-full bg-gray-100 text-gray-600 text-xs font-medium border border-gray-200">
-                  {dept}
-                </span>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-gray-400">Configure department details from the Departments module.</p>
-          </SectionCard>
-        </div>
-      )}
-
-      {/* ── Tab: Roles & Permissions ──────────────────────────────────────── */}
-      {activeTab === 'roles' && (
-        <div className="space-y-6">
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex gap-3">
-            <Icon path={ICONS.info} className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-blue-800">Role-based access control</p>
-              <p className="text-xs text-blue-600 mt-0.5">Roles are assigned when creating staff accounts. Each role defines what actions a user can perform in the system.</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {ROLES_DEF.map(role => (
-              <div key={role.name} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className={`w-3 h-3 rounded-full ${role.badge}`} />
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${role.color}`}>
-                    {role.name}
-                  </span>
-                </div>
-                <ul className="space-y-1.5">
-                  {role.permissions.map(p => (
-                    <li key={p} className="flex items-start gap-2 text-xs text-gray-600">
-                      <Icon path={ICONS.check} className="w-3.5 h-3.5 text-green-500 flex-shrink-0 mt-0.5" />
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          <div className="bg-gray-50 rounded-xl p-5 border border-gray-100 text-center">
-            <Icon path={ICONS.shield} className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-            <p className="text-sm font-medium text-gray-500">Advanced permissions editor</p>
-            <p className="text-xs text-gray-400 mt-1">Granular per-role permission configuration is coming in a future release.</p>
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab: Task & SOP Settings ──────────────────────────────────────── */}
-      {activeTab === 'tasks' && !loadingSettings && (
-        <div className="space-y-6">
-          <SectionCard
-            title="Auto-Assignment & Defaults"
-            subtitle="Configure how tasks are automatically assigned and prioritized."
-            icon={<Icon path={ICONS.task} className="w-4 h-4" />}
-          >
-            <div className="space-y-0 mb-4">
-              <Toggle
-                checked={taskConf['tasks.auto_assign_enabled']}
-                onChange={v => setTaskConf(t => ({ ...t, 'tasks.auto_assign_enabled': v }))}
-                label="Auto-assign daily tasks"
-                description="Automatically assign SOD/EOD tasks to staff based on their template at shift start."
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <FormField label="Default Priority" hint="Applied to new tasks when no priority is selected.">
-                <select className={selectCls} value={taskConf['tasks.default_priority']} onChange={e => setTaskConf(t => ({ ...t, 'tasks.default_priority': e.target.value }))}>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </FormField>
-              <div />
-              <FormField label="SOD (Start of Day) Time" hint="When daily opening tasks are triggered.">
-                <input className={inputCls} type="time" value={taskConf['tasks.sod_time']} onChange={e => setTaskConf(t => ({ ...t, 'tasks.sod_time': e.target.value }))} />
-              </FormField>
-              <FormField label="EOD (End of Day) Time" hint="When daily closing tasks are triggered.">
-                <input className={inputCls} type="time" value={taskConf['tasks.eod_time']} onChange={e => setTaskConf(t => ({ ...t, 'tasks.eod_time': e.target.value }))} />
-              </FormField>
-            </div>
-            <div className="flex justify-end mt-5 pt-4 border-t border-gray-100">
-              <SaveButton loading={savingTasks} onClick={() => bulkSave(taskConf, 'tasks', setSavingTasks)} />
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Task Categories"
-            subtitle="Categories used to classify tasks across all modules."
-            icon={<Icon path={ICONS.task} className="w-4 h-4" />}
-          >
-            <div className="flex flex-wrap gap-2">
-              {['SOD / Opening', 'EOD / Closing', 'Restocking', 'Cleaning', 'Receiving', 'FEFO Rotation', 'Stocktake', 'Maintenance', 'Customer Service', 'Cashier', 'Security', 'Admin'].map(cat => (
-                <span key={cat} className="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-medium border border-red-100">
-                  {cat}
-                </span>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-gray-400">Task category management will be configurable in a future update.</p>
-          </SectionCard>
-
-          <SectionCard
-            title="SOP Templates"
-            subtitle="Manage recurring daily/weekly/monthly task templates per staff member."
-            icon={<Icon path={ICONS.task} className="w-4 h-4" />}
-            action={
-              <Link to="/admin/staff" className="text-xs text-red-600 hover:underline font-medium flex items-center gap-1">
-                Manage via Staff
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            }
-          >
-            <p className="text-sm text-gray-500">SOP templates are configured per-staff member. Open a staff record and click <strong>Task Templates</strong> to edit their recurring tasks.</p>
-            <div className="mt-3 grid grid-cols-3 gap-3">
-              {['Daily', 'Weekly', 'Monthly'].map(freq => (
-                <div key={freq} className="rounded-xl bg-gray-50 border border-gray-100 p-3 text-center">
-                  <p className="text-xs font-semibold text-gray-600">{freq}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Recurring</p>
-                </div>
-              ))}
-            </div>
-          </SectionCard>
-        </div>
-      )}
-
-      {/* ── Tab: Inventory Settings ───────────────────────────────────────── */}
-      {activeTab === 'inventory' && !loadingSettings && (
-        <div className="space-y-6">
-          <SectionCard
-            title="Expiry & FEFO Settings"
-            subtitle="Configure thresholds for expiry alerts and stock rotation rules."
-            icon={<Icon path={ICONS.box} className="w-4 h-4" />}
-          >
-            <div className="space-y-0 mb-4">
-              <Toggle
-                checked={inv['inventory.fefo_enabled']}
-                onChange={v => setInv(i => ({ ...i, 'inventory.fefo_enabled': v }))}
-                label="FEFO (First Expired, First Out) enforcement"
-                description="Enable FEFO stock rotation tasks and alerts across all departments."
-              />
-              <Toggle
-                checked={inv['inventory.min_stock_alert']}
-                onChange={v => setInv(i => ({ ...i, 'inventory.min_stock_alert': v }))}
-                label="Minimum stock alerts"
-                description="Trigger a task/alert when stock falls below defined minimum thresholds."
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-              <FormField label="Expiry Alert Threshold (days)" hint="Flag items expiring within this many days.">
-                <input
-                  className={inputCls}
-                  type="number"
-                  min="1"
-                  max="90"
-                  value={inv['inventory.expiry_alert_days']}
-                  onChange={e => setInv(i => ({ ...i, 'inventory.expiry_alert_days': e.target.value }))}
-                />
-              </FormField>
-              <FormField label="Stocktake Frequency" hint="How often full stock counts should be performed.">
-                <select className={selectCls} value={inv['inventory.stocktake_frequency']} onChange={e => setInv(i => ({ ...i, 'inventory.stocktake_frequency': e.target.value }))}>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="biweekly">Bi-weekly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="quarterly">Quarterly</option>
-                </select>
-              </FormField>
-            </div>
-            <div className="flex justify-end mt-5 pt-4 border-t border-gray-100">
-              <SaveButton loading={savingInv} onClick={() => bulkSave(inv, 'inventory', setSavingInv)} />
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Inventory Module"
-            subtitle="Full inventory management with FEFO tracking and stock levels."
-            icon={<Icon path={ICONS.box} className="w-4 h-4" />}
-            action={
-              <Link to="/admin/inventory" className="text-xs text-red-600 hover:underline font-medium flex items-center gap-1">
-                Open Inventory
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            }
-          >
-            <p className="text-sm text-gray-500">Product-level MinMax thresholds and FEFO tracking are configured within the Inventory module.</p>
-          </SectionCard>
-        </div>
-      )}
-
-      {/* ── Tab: System ───────────────────────────────────────────────────── */}
-      {activeTab === 'system' && (
-        <div className="space-y-6">
-          {/* App info */}
-          <SectionCard
-            title="Application Info"
-            subtitle="Version details and support contact."
-            icon={<Icon path={ICONS.info} className="w-4 h-4" />}
-          >
-            <div className="space-y-3">
-              <div className="flex items-center justify-between py-2 border-b border-gray-50">
-                <span className="text-sm text-gray-600">Application</span>
-                <span className="text-sm font-semibold text-gray-800">Job Assignment Management System</span>
-              </div>
-              <div className="flex items-center justify-between py-2 border-b border-gray-50">
-                <span className="text-sm text-gray-600">Version</span>
-                <span className="text-sm font-mono font-semibold text-gray-800 bg-gray-100 px-2 py-0.5 rounded">
-                  v{sysConf['system.app_version']}
-                </span>
-              </div>
-              <div className="flex items-center justify-between py-2 border-b border-gray-50">
-                <span className="text-sm text-gray-600">Backend</span>
-                <span className="text-sm text-gray-500">Laravel 11 + Sanctum</span>
-              </div>
-              <div className="flex items-center justify-between py-2 border-b border-gray-50">
-                <span className="text-sm text-gray-600">Frontend</span>
-                <span className="text-sm text-gray-500">React 18 + Tailwind CSS</span>
-              </div>
-              <div className="flex items-center justify-between py-2">
-                <span className="text-sm text-gray-600">Support Email</span>
-                <span className="text-sm text-gray-800">{sysConf['system.support_email'] || '—'}</span>
-              </div>
-            </div>
-          </SectionCard>
-
-          {/* Quick links */}
-          <SectionCard
-            title="System Tools"
-            subtitle="Audit trails, data export, and diagnostics."
-            icon={<Icon path={ICONS.cog} className="w-4 h-4" />}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Link
-                to="/admin/audit-log"
-                className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:border-red-200 hover:bg-red-50 transition-colors group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-red-100 flex items-center justify-center text-gray-500 group-hover:text-red-600 transition-colors flex-shrink-0">
-                  <Icon path={ICONS.log} className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 group-hover:text-red-700">Audit Log</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Full timeline of task & system changes</p>
-                </div>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => toast('Data export coming soon.', { icon: '📦' })}
-                className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:border-red-200 hover:bg-red-50 transition-colors group text-left"
-              >
-                <div className="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-red-100 flex items-center justify-center text-gray-500 group-hover:text-red-600 transition-colors flex-shrink-0">
-                  <Icon path={ICONS.export} className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 group-hover:text-red-700">Export Data</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Download task & staff records as CSV</p>
-                </div>
-              </button>
-
-              <Link
-                to="/admin/reports"
-                className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:border-red-200 hover:bg-red-50 transition-colors group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-red-100 flex items-center justify-center text-gray-500 group-hover:text-red-600 transition-colors flex-shrink-0">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 group-hover:text-red-700">Reports</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Performance, completion & activity reports</p>
-                </div>
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => toast('Diagnostics coming soon.', { icon: '🔧' })}
-                className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:border-red-200 hover:bg-red-50 transition-colors group text-left"
-              >
-                <div className="w-10 h-10 rounded-xl bg-gray-100 group-hover:bg-red-100 flex items-center justify-center text-gray-500 group-hover:text-red-600 transition-colors flex-shrink-0">
-                  <Icon path={ICONS.cog} className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 group-hover:text-red-700">System Diagnostics</p>
-                  <p className="text-xs text-gray-400 mt-0.5">Database health, queue status &amp; logs</p>
-                </div>
-              </button>
-            </div>
-          </SectionCard>
-
-          <div className="text-center py-4">
-            <p className="text-xs text-gray-400">Job Assignment Management System &mdash; &copy; {new Date().getFullYear()} Lucky Superstore. All rights reserved.</p>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

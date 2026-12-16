@@ -20,8 +20,10 @@ RUN apt-get update && apt-get install -y \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Install Composer. The composer:2 image on this machine extracts /usr/bin/composer
+# as a 0-byte file, so install the phar directly instead of copying it.
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/bin --filename=composer \
+    && composer --version
 
 WORKDIR /var/www/html
 
