@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { Fragment, useState, useEffect } from 'react'
 import * as XLSX from 'xlsx'
 import { getReport } from '../../api/dashboardApi'
 import Avatar from '../../components/ui/Avatar'
@@ -19,9 +19,7 @@ const TaskResults = ({ staff }) => {
   const tasks = staff.tasks || []
 
   return (
-    <div className="border-t border-gray-100 px-5 py-4">
-      <p className="text-sm font-semibold text-gray-800">{staff.name}</p>
-      {staff.position && <p className="text-xs text-gray-400 mb-3">{staff.position}</p>}
+    <div className="px-5 py-4 bg-gray-50/70">
       {tasks.length === 0 ? (
         <p className="text-sm text-gray-400 py-2">No tasks in this period.</p>
       ) : (
@@ -193,8 +191,8 @@ const ReportPage = () => {
                   const open = openId === row.id
 
                   return (
+                    <Fragment key={row.id}>
                       <tr
-                        key={row.id}
                         className={`transition-colors cursor-pointer ${isGood ? 'bg-green-50/30 hover:bg-green-50/50' : isMid ? 'bg-yellow-50/30 hover:bg-yellow-50/50' : 'bg-red-50/30 hover:bg-red-50/50'}`}
                         onClick={() => setOpenId(open ? null : row.id)}
                       >
@@ -235,14 +233,19 @@ const ReportPage = () => {
                           </div>
                         </td>
                       </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={9} className="p-0 border-b border-gray-100">
+                            <TaskResults staff={row} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>
             </table>
           </div>
-        )}
-        {!loading && openId && (
-          <TaskResults staff={data.find((row) => row.id === openId)} />
         )}
       </div>
 

@@ -72,7 +72,7 @@ class StaffTaskController extends Controller
     {
         $request->validate([
             'comment'     => 'nullable|string|max:2000',
-            'photo_proof' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
+            'photo_proof' => 'nullable|file|max:5120',
         ]);
 
         $task = Task::where('id', $id)

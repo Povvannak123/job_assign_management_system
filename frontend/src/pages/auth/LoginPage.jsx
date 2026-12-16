@@ -41,8 +41,13 @@ const LoginPage = () => {
         navigate('/staff/dashboard')
       }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Login failed. Please try again.'
-      setError(msg)
+      const status = err.response?.status
+      if (status === 401) {
+        setError('Please contact to Administrator')
+      } else {
+        const msg = err.response?.data?.message || 'Login failed. Please try again.'
+        setError(msg)
+      }
     } finally {
       setLoading(false)
     }
@@ -71,8 +76,8 @@ const LoginPage = () => {
           <h2 className="text-xl font-semibold text-white mb-6">Sign in to your account</h2>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-500/20 border border-red-400/30 rounded-lg">
-              <p className="text-red-300 text-sm">{error}</p>
+            <div className="mb-4 p-3 bg-white rounded-lg shadow-sm">
+              <p className="text-red-700 text-sm font-medium text-center">{error}</p>
             </div>
           )}
 

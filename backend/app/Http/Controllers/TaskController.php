@@ -12,7 +12,6 @@ use App\Notifications\TaskAssignedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class TaskController extends Controller
 {
@@ -75,6 +74,10 @@ class TaskController extends Controller
 
     public function store(StoreTaskRequest $request)
     {
+        $photo = $request->hasFile('photo_proof')
+            ? TaskComment::attributesFromUpload($request->file('photo_proof'))
+            : [];
+
         $task = DB::transaction(function () use ($request) {
             return Task::create([
                 'title'       => $request->title,
@@ -87,21 +90,13 @@ class TaskController extends Controller
             ]);
         });
 
-        // Attach comment / photo if provided and send notification to assigned staff
-        $photoPath = null;
-        if ($request->hasFile('photo_proof')) {
-            $file      = $request->file('photo_proof');
-            $safe      = preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
-            $filename  = time() . '_' . $safe;
-            $photoPath = $file->storeAs('task-proofs', $filename, 'public');
-        }
-
-        if ($request->filled('comment') || $photoPath) {
-            TaskComment::create([
-                'task_id'     => $task->id,
-                'user_id'     => $request->user()->id,
-                'comment'     => $request->comment,
-                'photo_proof' => $photoPath,
+        $comment = null;
+        if ($request->filled('comment') || $photo !== []) {
+            $comment = TaskComment::create([
+                'task_id' => $task->id,
+                'user_id' => $request->user()->id,
+                'comment' => $request->comment,
+                ...$photo,
             ]);
         }
 
@@ -114,7 +109,7 @@ class TaskController extends Controller
                     dueDate:    $task->due_date?->toDateString() ?? '',
                     assignedBy: $request->user()->name,
                     comment:    $request->comment,
-                    photoUrl:   $photoPath ? Storage::url($photoPath) : null,
+                    photoUrl:   $comment?->photo_proof,
                 ));
             }
         }

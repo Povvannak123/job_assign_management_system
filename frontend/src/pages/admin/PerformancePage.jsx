@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import Avatar from '../../components/ui/Avatar'
@@ -17,13 +17,47 @@ const toYMD = (date) => {
 
 const fieldCls = 'px-3 py-2 text-sm border border-gray-200 rounded-lg text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-gray-300'
 
+const parseYMD = (ymd) => {
+  const [y, m, d] = String(ymd || '').split('-').map(Number)
+  return new Date(y || 2026, (m || 1) - 1, d || 1)
+}
+
 const PeriodControls = ({ range, date, year, month, onRange, onDate, onMonth, onYear }) => {
+  const [open, setOpen] = useState(null)
+  const rootRef = useRef(null)
+  const selected = parseYMD(date)
   const now = new Date()
   const years = []
-  for (let y = now.getFullYear(); y >= now.getFullYear() - 4; y--) years.push(y)
+  for (let y = now.getFullYear() + 1; y >= now.getFullYear() - 6; y--) years.push(y)
+
+  useEffect(() => {
+    const close = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(null)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
+  const show = (id) => {
+    onRange(id)
+    setOpen(id)
+  }
+
+  const label = range === 'day'
+    ? selected.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : range === 'month'
+      ? `${MONTHS[month - 1]} ${year}`
+      : String(year)
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div ref={rootRef} className="relative flex items-center gap-2 flex-wrap">
       <div className="flex bg-gray-100 rounded-lg p-1">
         {[
           { id: 'day', label: 'Day' },
@@ -33,34 +67,150 @@ const PeriodControls = ({ range, date, year, month, onRange, onDate, onMonth, on
           <button
             key={item.id}
             type="button"
-            onClick={() => onRange(item.id)}
+            onClick={() => show(item.id)}
             className={`px-3 py-1.5 text-sm rounded-md ${range === item.id ? 'bg-white text-gray-900 shadow-sm font-medium' : 'text-gray-500 hover:text-gray-700'}`}
           >
             {item.label}
           </button>
         ))}
       </div>
-      {range === 'day' && (
-        <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} className={fieldCls} />
+      <button
+        type="button"
+        onClick={() => setOpen(open === range ? null : range)}
+        className="inline-flex items-center gap-2 px-3 py-2 text-sm border border-gray-200 rounded-lg text-gray-700 bg-white hover:bg-gray-50"
+      >
+        {label}
+        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      </button>
+
+      {open === 'day' && (
+        <DayPicker
+          date={date}
+          onPick={(ymd) => {
+            const picked = parseYMD(ymd)
+            onDate(ymd)
+            onMonth(picked.getMonth() + 1)
+            onYear(picked.getFullYear())
+            onRange('day')
+            setOpen(null)
+          }}
+        />
       )}
-      {range === 'month' && (
-        <>
-          <select value={month} onChange={(e) => onMonth(Number(e.target.value))} className={fieldCls}>
-            {MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
-          </select>
-          <select value={year} onChange={(e) => onYear(Number(e.target.value))} className={fieldCls}>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </>
+      {open === 'month' && (
+        <MonthPicker
+          year={year}
+          month={month}
+          onYear={onYear}
+          onPick={(value) => {
+            onMonth(value)
+            onRange('month')
+            setOpen(null)
+          }}
+        />
       )}
-      {range === 'year' && (
-        <select value={year} onChange={(e) => onYear(Number(e.target.value))} className={fieldCls}>
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
+      {open === 'year' && (
+        <YearPicker
+          year={year}
+          years={years}
+          onPick={(value) => {
+            onYear(value)
+            onRange('year')
+            setOpen(null)
+          }}
+        />
       )}
     </div>
   )
 }
+
+const pickerCls = 'absolute left-0 top-full z-30 mt-2 rounded-xl border border-gray-200 bg-white p-3 shadow-lg'
+
+const DayPicker = ({ date, onPick }) => {
+  const selected = parseYMD(date)
+  const [cursor, setCursor] = useState(new Date(selected.getFullYear(), selected.getMonth(), 1))
+  const year = cursor.getFullYear()
+  const month = cursor.getMonth()
+  const start = new Date(year, month, 1).getDay()
+  const count = new Date(year, month + 1, 0).getDate()
+  const today = new Date()
+
+  return (
+    <div className={`${pickerCls} w-[280px]`}>
+      <div className="flex items-center justify-between mb-3">
+        <button type="button" onClick={() => setCursor(new Date(year, month - 1, 1))} className="h-8 w-8 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Previous month">‹</button>
+        <p className="text-sm font-medium text-gray-900">{MONTHS[month]} {year}</p>
+        <button type="button" onClick={() => setCursor(new Date(year, month + 1, 1))} className="h-8 w-8 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Next month">›</button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((name) => (
+          <span key={name} className="text-[11px] font-medium text-gray-400 py-1">{name}</span>
+        ))}
+        {Array.from({ length: start }, (_, i) => <span key={`blank-${i}`} />)}
+        {Array.from({ length: count }, (_, i) => {
+          const day = i + 1
+          const active = selected.getFullYear() === year && selected.getMonth() === month && selected.getDate() === day
+          const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === day
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => onPick(toYMD(new Date(year, month, day)))}
+              className={`h-8 rounded-lg text-sm ${active ? 'bg-gray-900 text-white' : isToday ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-700 hover:bg-gray-100'}`}
+            >
+              {day}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const MonthPicker = ({ year, month, onYear, onPick }) => (
+  <div className={`${pickerCls} w-[280px]`}>
+    <div className="flex items-center justify-between mb-3">
+      <button type="button" onClick={() => onYear(year - 1)} className="h-8 w-8 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Previous year">‹</button>
+      <p className="text-sm font-medium text-gray-900">{year}</p>
+      <button type="button" onClick={() => onYear(year + 1)} className="h-8 w-8 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Next year">›</button>
+    </div>
+    <div className="grid grid-cols-3 gap-2">
+      {MONTHS.map((name, index) => {
+        const value = index + 1
+        const active = value === month
+        return (
+          <button
+            key={name}
+            type="button"
+            onClick={() => onPick(value)}
+            className={`px-2 py-2 rounded-lg text-sm ${active ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+          >
+            {name.slice(0, 3)}
+          </button>
+        )
+      })}
+    </div>
+  </div>
+)
+
+const YearPicker = ({ year, years, onPick }) => (
+  <div className={`${pickerCls} w-[220px]`}>
+    <p className="text-sm font-medium text-gray-900 mb-3">Choose a year</p>
+    <div className="grid grid-cols-3 gap-2">
+      {years.map((value) => (
+        <button
+          key={value}
+          type="button"
+          onClick={() => onPick(value)}
+          className={`px-2 py-2 rounded-lg text-sm ${value === year ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+        >
+          {value}
+        </button>
+      ))}
+    </div>
+  </div>
+)
 
 const Loading = () => (
   <div className="flex items-center justify-center py-20 text-sm text-gray-400">

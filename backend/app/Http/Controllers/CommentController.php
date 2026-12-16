@@ -12,7 +12,7 @@ class CommentController extends Controller
     {
         $request->validate([
             'comment'     => 'nullable|string',
-            'photo_proof' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
+            'photo_proof' => 'nullable|file|max:5120',
         ]);
 
         $task = Task::where('id', $taskId)

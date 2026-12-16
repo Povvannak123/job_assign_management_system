@@ -335,22 +335,7 @@ const MyTasksPage = () => {
       </div>
 
       {loading ? <Spinner centered /> : (
-        <div className="grid grid-cols-1 xl:grid-cols-[340px_1fr] gap-5 items-start">
-          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-gray-900">Assigned</h2>
-                <p className="text-xs text-gray-400 mt-0.5">Given to you directly</p>
-              </div>
-              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
-            </div>
-            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
-              {assignedTasks.length === 0
-                ? <Empty message="No assigned tasks" />
-                : assignedTasks.map((task) => <TaskRow key={task.id} task={task} highlighted={task.id === focusId} {...sharedProps} />)}
-            </div>
-          </section>
-
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">
           <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="px-4 pt-3 border-b border-gray-100">
               <div className="flex items-center justify-between">
@@ -384,6 +369,21 @@ const MyTasksPage = () => {
               {sopFiltered.length === 0
                 ? <Empty message={`No ${sopTab} tasks`} />
                 : sopFiltered.map((task) => <TaskRow key={task.id} task={task} highlighted={task.id === focusId} {...sharedProps} />)}
+            </div>
+          </section>
+
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-gray-900">Assigned</h2>
+                <p className="text-xs text-gray-400 mt-0.5">Given to you directly</p>
+              </div>
+              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
+            </div>
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
+              {assignedTasks.length === 0
+                ? <Empty message="No assigned tasks" />
+                : assignedTasks.map((task) => <TaskRow key={task.id} task={task} highlighted={task.id === focusId} {...sharedProps} />)}
             </div>
           </section>
         </div>

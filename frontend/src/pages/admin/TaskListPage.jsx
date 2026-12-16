@@ -13,7 +13,7 @@ import TaskPriorityBadge from '../../components/tasks/TaskPriorityBadge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Spinner from '../../components/ui/Spinner'
-import { formatDate, isOverdue } from '../../utils/formatDate'
+import { formatDate, formatDateTime, isOverdue } from '../../utils/formatDate'
 import { TASK_STATUSES, TASK_PRIORITIES } from '../../utils/constants'
 import { TEMPLATE_COLORS } from '../../utils/taskTemplates'
 import toast from 'react-hot-toast'
@@ -408,62 +408,126 @@ const InlineAddTask = ({ staffId, dueDate, onAdded }) => {
 
 // ─── Single Task Row ──────────────────────────────────────────────────────────
 const TaskRow = ({ task, onEdit, onDelete, deleting, highlighted }) => {
+  const [open, setOpen] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const overdue = isOverdue(task.due_date, task.status)
   const status = statusOf(task)
   const priority = task.priority?.value ?? task.priority
-  const latest = latestProof(task)
-  const photoUrl = resolvePhotoUrl(latest?.photo_proof)
-  const statusLabel = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' }[status] || 'Not started'
+  const done = status === 'completed'
+  const proofs = (task.comments || []).filter((item) => item.comment || item.photo_proof)
+  const preview = resolvePhotoUrl(latestProof(task)?.photo_proof)
+
+  useEffect(() => {
+    if (highlighted) setOpen(true)
+  }, [highlighted])
 
   return (
-    <div id={`task-${task.id}`} className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${highlighted ? 'bg-gray-50 ring-2 ring-inset ring-gray-900' : ''}`}>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
+    <div id={`task-${task.id}`} className={`${open ? 'bg-gray-50' : 'bg-white'} ${highlighted ? 'ring-2 ring-inset ring-gray-900' : ''}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-300"
+      >
+        {preview ? (
+          <img src={preview} alt="" className="h-11 w-11 rounded-lg object-cover bg-gray-100 shrink-0" />
+        ) : (
+          <span className={`h-11 w-11 rounded-lg shrink-0 flex items-center justify-center ${done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-400'}`}>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={done
+                ? 'M5 13l4 4L19 7'
+                : 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'} />
+            </svg>
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
           <p className="font-medium text-gray-900 text-sm truncate">{displayTitle(task)}</p>
-          {priority === 'high' && (
-            <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-red-600">High</span>
-          )}
+          <p className={`text-xs mt-1 truncate ${overdue ? 'text-red-600' : 'text-gray-500'}`}>
+            {task.assigned_user?.name || 'Unassigned'}
+            {task.due_date ? ` · ${formatDate(task.due_date)}` : ''}
+            {overdue ? ' · Overdue' : ''}
+          </p>
         </div>
-        <p className={`text-xs mt-0.5 ${overdue ? 'text-red-600' : 'text-gray-400'}`}>
-          {statusLabel}
-          {task.due_date ? ` · ${formatDate(task.due_date)}` : ''}
-          {overdue ? ' · Overdue' : ''}
-        </p>
-        {latest && (
-          <div className="mt-2 flex items-start gap-3">
-            {photoUrl && (
-              <a href={photoUrl} target="_blank" rel="noreferrer" className="shrink-0">
-                <img src={photoUrl} alt="Photo proof" className="h-16 w-16 rounded-lg object-cover border border-gray-200 bg-gray-50" />
-              </a>
-            )}
-            <p className="text-xs text-gray-600 leading-5 whitespace-pre-wrap">
-              {latest.user?.name ? <span className="text-gray-400">{latest.user.name}: </span> : null}
-              {latest.comment || (photoUrl ? 'Photo proof' : '')}
-            </p>
-          </div>
-        )}
-        {confirmDel && (
-          <div className="mt-2 flex items-center gap-2">
-            <span className="text-xs text-red-700">Delete this task?</span>
-            <button type="button" onClick={() => onDelete(task.id)} disabled={deleting} className="px-2 py-1 text-xs rounded-lg bg-red-600 text-white disabled:opacity-50">
-              {deleting ? '…' : 'Delete'}
-            </button>
-            <button type="button" onClick={() => setConfirmDel(false)} className="px-2 py-1 text-xs rounded-lg border border-gray-200 text-gray-600">
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
-      {!confirmDel && (
         <div className="flex items-center gap-2 shrink-0">
-          {status === 'completed' && <span className="text-xs font-medium text-green-700">Done</span>}
-          <button type="button" onClick={() => onEdit(task)} className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">
-            Edit
-          </button>
-          <button type="button" onClick={() => setConfirmDel(true)} className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-600 hover:bg-red-50 hover:text-red-600">
-            Delete
-          </button>
+          {priority === 'high' && <TaskPriorityBadge priority={priority} />}
+          <TaskStatusBadge status={status} />
+          <svg className={`w-4 h-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4">
+          <div className="rounded-xl bg-white border border-gray-100 px-4 py-4 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Task</p>
+                <p className="text-sm text-gray-800 mt-1 whitespace-pre-wrap">{task.description || 'No description'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Assigned to</p>
+                <p className="text-sm text-gray-800 mt-1">{task.assigned_user?.name || 'Unassigned'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Created by</p>
+                <p className="text-sm text-gray-800 mt-1">{task.creator?.name || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Due date</p>
+                <p className="text-sm text-gray-800 mt-1">{formatDate(task.due_date)}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Completed</p>
+                <p className="text-sm text-gray-800 mt-1">{task.completed_at ? formatDateTime(task.completed_at) : 'Not completed'}</p>
+              </div>
+            </div>
+
+            {proofs.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Proof</p>
+                {proofs.map((item) => {
+                  const photoUrl = resolvePhotoUrl(item.photo_proof)
+                  return (
+                    <div key={item.id} className="flex items-start gap-3">
+                      {photoUrl && (
+                        <a href={photoUrl} target="_blank" rel="noreferrer" className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <img src={photoUrl} alt="Photo proof" className="h-24 w-24 rounded-xl object-cover bg-gray-50" />
+                        </a>
+                      )}
+                      <p className="text-sm text-gray-700 leading-5 whitespace-pre-wrap">
+                        {item.user?.name ? <span className="font-medium text-gray-900">{item.user.name}</span> : null}
+                        {item.user?.name && item.comment ? ': ' : ''}
+                        {item.comment || (photoUrl ? 'Photo proof' : '')}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {!done && (
+              confirmDel ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-red-700">Delete this task?</span>
+                  <button type="button" onClick={() => onDelete(task.id)} disabled={deleting} className="px-3 py-1.5 text-xs rounded-lg bg-red-600 text-white disabled:opacity-50">
+                    {deleting ? 'Deleting…' : 'Delete'}
+                  </button>
+                  <button type="button" onClick={() => setConfirmDel(false)} className="px-3 py-1.5 text-xs rounded-lg border border-gray-200 text-gray-600">
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => onEdit(task)} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">
+                    Edit
+                  </button>
+                  <button type="button" onClick={() => setConfirmDel(true)} className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 text-gray-600 hover:bg-red-50 hover:text-red-600">
+                    Delete
+                  </button>
+                </div>
+              )
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -602,24 +666,7 @@ const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh, focusId }) =>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-5 items-start">
-          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-semibold text-gray-900">Assigned</h3>
-                <p className="text-xs text-gray-400 mt-0.5">Given directly</p>
-              </div>
-              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
-            </div>
-            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
-              {assignedTasks.length === 0
-                ? <p className="px-4 py-10 text-center text-sm text-gray-400">No assigned tasks</p>
-                : assignedTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} highlighted={task.id === focusId} />
-                ))}
-            </div>
-          </section>
-
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5 items-start">
           <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="px-4 pt-3 border-b border-gray-100">
               <div className="flex items-center justify-between">
@@ -658,6 +705,23 @@ const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh, focusId }) =>
             </div>
             <div className="px-4 py-3 border-t border-gray-100">
               <InlineAddTask staffId={member.id} dueDate={dueDate} onAdded={onRefresh} />
+            </div>
+          </section>
+
+          <section className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">Assigned</h3>
+                <p className="text-xs text-gray-400 mt-0.5">Given directly</p>
+              </div>
+              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums">{assignedTasks.length}</span>
+            </div>
+            <div className="divide-y divide-gray-50 max-h-[70vh] overflow-y-auto">
+              {assignedTasks.length === 0
+                ? <p className="px-4 py-10 text-center text-sm text-gray-400">No assigned tasks</p>
+                : assignedTasks.map((task) => (
+                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} highlighted={task.id === focusId} />
+                ))}
             </div>
           </section>
         </div>
@@ -2034,6 +2098,7 @@ const AllTasksView = ({ tasks, staff, loading, filters, setFilters, onDelete, de
             <tbody className="divide-y divide-gray-50">
               {tasks.map((task) => {
                 const overdue = isOverdue(task.due_date, task.status)
+                const done = statusOf(task) === 'completed'
                 return (
                   <tr key={task.id} className={`hover:bg-gray-50 transition-colors ${overdue ? 'bg-red-50/30' : ''}`}>
                     <td className="px-5 py-3">
@@ -2050,10 +2115,14 @@ const AllTasksView = ({ tasks, staff, loading, filters, setFilters, onDelete, de
                     </td>
                     <td className="px-5 py-3 text-gray-600">{task.creator?.name}</td>
                     <td className="px-5 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={() => navigate(`/admin/tasks/${task.id}/edit`)}>Edit</Button>
-                        <Button variant="danger" size="sm" onClick={() => setDeleteTarget(task)}>Delete</Button>
-                      </div>
+                      {done ? (
+                        <span className="text-xs font-medium text-green-700">Done</span>
+                      ) : (
+                        <div className="flex items-center justify-end gap-2">
+                          <Button variant="outline" size="sm" onClick={() => navigate(`/admin/tasks/${task.id}/edit`)}>Edit</Button>
+                          <Button variant="danger" size="sm" onClick={() => setDeleteTarget(task)}>Delete</Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )
@@ -2302,10 +2371,6 @@ const TaskListPage = () => {
             </button>
           </div>
 
-          {/* Actions */}
-          <Button variant="success" onClick={exportExcel} disabled={loading || filteredTasks.length === 0}>
-            Export Excel
-          </Button>
           <button onClick={() => setShowBulkModal(true)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm hover:bg-gray-50">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2313,11 +2378,8 @@ const TaskListPage = () => {
             </svg>
             From Template
           </button>
-          <Button onClick={() => navigate('/admin/tasks/create')}>
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Create Task
+          <Button variant="success" onClick={exportExcel} disabled={loading || filteredTasks.length === 0}>
+            Export Excel
           </Button>
         </div>
       </div>
