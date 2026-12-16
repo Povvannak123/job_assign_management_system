@@ -78,7 +78,9 @@ const NotificationBell = () => {
     if (!n.read_at) handleMarkRead(n.id)
     setOpen(false)
     if (user?.role === 'admin') {
-      navigate(`/admin/tasks/${taskId}/edit`)
+      const query = new URLSearchParams({ task: String(taskId) })
+      if (n.data?.due_date) query.set('date', String(n.data.due_date).slice(0, 10))
+      navigate(`/admin/tasks?${query.toString()}`)
       return
     }
     const query = new URLSearchParams({ task: String(taskId) })

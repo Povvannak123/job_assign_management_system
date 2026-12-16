@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import {
-  getTasks, deleteTask, createTask, updateTask,
+  getTasks, getTask, deleteTask, createTask, updateTask,
   assignDailyTasks,
   getTemplateStaff, getStaffTemplate, addTemplateItem,
   updateTemplateItem, deleteTemplateItem, reorderTemplateItems,
@@ -407,7 +407,7 @@ const InlineAddTask = ({ staffId, dueDate, onAdded }) => {
 }
 
 // ─── Single Task Row ──────────────────────────────────────────────────────────
-const TaskRow = ({ task, onEdit, onDelete, deleting }) => {
+const TaskRow = ({ task, onEdit, onDelete, deleting, highlighted }) => {
   const [confirmDel, setConfirmDel] = useState(false)
   const overdue = isOverdue(task.due_date, task.status)
   const status = statusOf(task)
@@ -417,7 +417,7 @@ const TaskRow = ({ task, onEdit, onDelete, deleting }) => {
   const statusLabel = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' }[status] || 'Not started'
 
   return (
-    <div className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+    <div id={`task-${task.id}`} className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3 ${highlighted ? 'bg-gray-50 ring-2 ring-inset ring-gray-900' : ''}`}>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <p className="font-medium text-gray-900 text-sm truncate">{displayTitle(task)}</p>
@@ -510,11 +510,24 @@ const CategorySection = ({ category, tasks, onEdit, onDelete, deletingId, collap
 }
 
 // ─── Staff Task Card ──────────────────────────────────────────────────────────
-const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh }) => {
+const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh, focusId }) => {
   const [editingTask, setEditingTask] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
   const [statusTab, setStatusTab] = useState('')
   const [sopTab, setSopTab] = useState('Daily')
+
+  useEffect(() => {
+    if (!focusId) return
+    const task = tasks.find((item) => item.id === focusId)
+    if (!task) return
+    const category = parseTaskTitle(task.title, task.description).category
+    if (category) setSopTab(category)
+    setStatusTab('')
+    const timer = setTimeout(() => {
+      document.getElementById(`task-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [focusId, tasks])
 
   const handleDelete = async (id) => {
     setDeletingId(id)
@@ -602,7 +615,7 @@ const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh }) => {
               {assignedTasks.length === 0
                 ? <p className="px-4 py-10 text-center text-sm text-gray-400">No assigned tasks</p>
                 : assignedTasks.map((task) => (
-                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} />
+                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} highlighted={task.id === focusId} />
                 ))}
             </div>
           </section>
@@ -640,7 +653,7 @@ const StaffTaskCard = ({ member, tasks, dueDate, staff, onRefresh }) => {
               {sopFiltered.length === 0
                 ? <p className="px-4 py-10 text-center text-sm text-gray-400">No {sopTab.toLowerCase()} tasks</p>
                 : sopFiltered.map((task) => (
-                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} />
+                  <TaskRow key={task.id} task={task} {...rowProps} deleting={deletingId === task.id} highlighted={task.id === focusId} />
                 ))}
             </div>
             <div className="px-4 py-3 border-t border-gray-100">
@@ -995,7 +1008,7 @@ const StaffSidebarPanel = ({ staff, selectedStaffId, onSelect, boardDate, onAuto
 }
 
 // ─── Daily Board View ─────────────────────────────────────────────────────────
-const DailyBoardView = ({ staff, filteredStaff, allTasks, initialLoading, refreshing, onRefresh, onSilentRefresh, selectedStaffMember, boardDate, setBoardDate }) => {
+const DailyBoardView = ({ staff, filteredStaff, allTasks, initialLoading, refreshing, onRefresh, onSilentRefresh, selectedStaffMember, boardDate, setBoardDate, focusId }) => {
   const displayStaff = filteredStaff || staff
 
   const today = toYMD(new Date())
@@ -1081,6 +1094,7 @@ const DailyBoardView = ({ staff, filteredStaff, allTasks, initialLoading, refres
             dueDate={selectedDate}
             staff={staff}
             onRefresh={onSilentRefresh}
+            focusId={focusId}
           />
         </div>
       )}
@@ -2065,6 +2079,9 @@ const AllTasksView = ({ tasks, staff, loading, filters, setFilters, onDelete, de
 // ─── Main Page ────────────────────────────────────────────────────────────────
 const TaskListPage = () => {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const focusId = Number(searchParams.get('task')) || null
+  const focusDate = searchParams.get('date')
   const [activeView, setActiveView] = useState('board') // 'board' | 'list'
   const [allTasks, setAllTasks] = useState([])
   const [staff, setStaff] = useState([])
@@ -2077,7 +2094,7 @@ const TaskListPage = () => {
   const [selectedStaffId, setSelectedStaffId] = useState(null)
   const [autoAssigning, setAutoAssigning] = useState(false)
   // Board date lives here so fetchTasks can filter by it
-  const [boardDate, setBoardDate] = useState(toYMD(new Date()))
+  const [boardDate, setBoardDate] = useState(focusDate || toYMD(new Date()))
   // Track which dates we've already auto-seeded this session (avoid duplicate triggers)
   const autoSeededDates = useRef(new Set())
 
@@ -2178,6 +2195,34 @@ const TaskListPage = () => {
       setDeleteLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (!focusId) return
+    if (focusDate) setBoardDate(focusDate)
+    setActiveView('board')
+  }, [focusId, focusDate])
+
+  useEffect(() => {
+    if (!focusId || loading) return
+    const task = allTasks.find((item) => item.id === focusId)
+    if (task) {
+      if (task.assigned_to) setSelectedStaffId(task.assigned_to)
+      const due = String(task.due_date || '').slice(0, 10)
+      if (due && due !== boardDate) setBoardDate(due)
+      return
+    }
+    let cancelled = false
+    getTask(focusId)
+      .then((res) => {
+        const found = res.data.data || res.data
+        if (cancelled || !found) return
+        if (found.assigned_to) setSelectedStaffId(found.assigned_to)
+        const due = String(found.due_date || '').slice(0, 10)
+        if (due && due !== boardDate) setBoardDate(due)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [focusId, loading, allTasks, boardDate])
 
   const selectedStaffMember = selectedStaffId ? staff.find((s) => s.id === selectedStaffId) || null : null
   const filteredStaff = selectedStaffId ? staff.filter((s) => s.id === selectedStaffId) : staff
@@ -2304,6 +2349,7 @@ const TaskListPage = () => {
               selectedStaffMember={selectedStaffMember}
               boardDate={boardDate}
               setBoardDate={setBoardDate}
+              focusId={focusId}
             />
           ) : (
             <AllTasksView
