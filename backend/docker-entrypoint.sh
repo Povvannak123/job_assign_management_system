@@ -22,37 +22,48 @@ fi
 # Blueprint. If they are absent, parse them from DATABASE_URL so the wait
 # loop below works correctly.
 if [ -z "$DB_HOST" ] && [ -n "$DATABASE_URL" ]; then
-    # postgres://user:pass@host:port/dbname  (or postgresql://)
-    _DSN="${DATABASE_URL#postgres*://}"          # strip scheme
-    DB_USERNAME="${_DSN%%:*}"                    # everything before first ':'
-    _DSN="${_DSN#*:}"                            # strip username
-    DB_PASSWORD="${_DSN%%@*}"                    # everything before '@'
-    _DSN="${_DSN#*@}"                            # strip password@
-    DB_HOST="${_DSN%%[:\/]*}"                    # host (stop at ':' or '/')
-    _DSN="${_DSN#*:}"                            # strip host:
-    DB_PORT="${_DSN%%\/*}"                       # port (stop at '/')
-    DB_DATABASE="${_DSN#*/}"                     # dbname (after '/')
-    DB_DATABASE="${DB_DATABASE%%\?*}"            # strip query string
+    # postgres://user:pass@host:port/dbname?sslmode=require  (or postgresql://)
+    eval "$(php -r '
+        $parts = parse_url(getenv("DATABASE_URL") ?: "");
+        $query = [];
+        if (!empty($parts["query"])) {
+            parse_str($parts["query"], $query);
+        }
+        $q = chr(39);
+        $put = function ($key, $value) use ($q) {
+            $value = str_replace($q, $q . "\"" . $q . "\"" . $q, (string) $value);
+            echo $key . "=" . $q . $value . $q . "\n";
+        };
+        if (!empty($parts["host"])) $put("DB_HOST", $parts["host"]);
+        $put("DB_PORT", $parts["port"] ?? "5432");
+        if (!empty($parts["user"])) $put("DB_USERNAME", rawurldecode($parts["user"]));
+        if (isset($parts["pass"])) $put("DB_PASSWORD", rawurldecode($parts["pass"]));
+        if (!empty($parts["path"])) $put("DB_DATABASE", ltrim(rawurldecode($parts["path"]), "/"));
+        if (!empty($query["sslmode"]) && getenv("DB_SSLMODE") === false) $put("DB_SSLMODE", $query["sslmode"]);
+    ')"
+    export DB_HOST DB_PORT DB_USERNAME DB_PASSWORD DB_DATABASE DB_SSLMODE
     echo "  Parsed DATABASE_URL → host=${DB_HOST} port=${DB_PORT} db=${DB_DATABASE}"
 fi
 
 # Wait for PostgreSQL to be ready (max 90 seconds)
-echo "Waiting for PostgreSQL at ${DB_HOST}:${DB_PORT:-5432}..."
+echo "Waiting for PostgreSQL at ${DB_HOST}:${DB_PORT:-5432} (sslmode=${DB_SSLMODE:-prefer})..."
 RETRIES=30
-until php -r "
-    \$host = '${DB_HOST}';
-    \$port = '${DB_PORT:-5432}';
-    \$db   = '${DB_DATABASE}';
-    \$user = '${DB_USERNAME}';
-    \$pass = '${DB_PASSWORD}';
-    if (empty(\$host)) { echo 'skip'; exit(0); }
+until php -r '
+    $host = getenv("DB_HOST") ?: "";
+    $port = getenv("DB_PORT") ?: "5432";
+    $db   = getenv("DB_DATABASE") ?: "";
+    $user = getenv("DB_USERNAME") ?: "";
+    $pass = getenv("DB_PASSWORD") ?: "";
+    $ssl  = getenv("DB_SSLMODE") ?: "prefer";
+    if ($host === "") { echo "skip"; exit(0); }
     try {
-        new PDO(\"pgsql:host=\$host;port=\$port;dbname=\$db\", \$user, \$pass);
-        echo 'ok';
-    } catch (Exception \$e) {
+        new PDO("pgsql:host={$host};port={$port};dbname={$db};sslmode={$ssl}", $user, $pass);
+        echo "ok";
+    } catch (Exception $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
         exit(1);
     }
-" 2>/dev/null | grep -qE "ok|skip"; do
+' | grep -qE "ok|skip"; do
     RETRIES=$((RETRIES - 1))
     if [ "$RETRIES" -le 0 ]; then
         echo "ERROR: PostgreSQL did not become ready in time. Starting anyway..."
@@ -71,9 +82,10 @@ chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 # Clear config cache to pick up environment variables
 php artisan config:clear 2>/dev/null || true
 
-# Run migrations
+# Run migrations. A database error must not stop Apache from booting,
+# otherwise Railway reports "Application failed to respond" with no HTTP error.
 echo "Running migrations..."
-php artisan migrate --force
+php artisan migrate --force || echo "ERROR: migrations failed — check DATABASE_URL and DB_SSLMODE. Starting Apache anyway."
 
 # Clear application cache now that tables exist
 php artisan cache:clear 2>/dev/null || true
@@ -105,7 +117,39 @@ fi
 # Set up Laravel scheduler cron (runs every minute, artisan handles the schedule)
 echo "* * * * * www-data cd /var/www/html && php artisan schedule:run >> /var/log/laravel-schedule.log 2>&1" > /etc/cron.d/laravel-scheduler
 chmod 0644 /etc/cron.d/laravel-scheduler
-cron
+cron || echo "WARNING: cron did not start"
 
-echo "Starting Apache..."
+# Railway routes traffic to $PORT. Local Docker Compose does not set PORT, so Apache
+# keeps listening on 80. When both differ, listen on each so either target port works.
+PORT="${PORT:-80}"
+{
+    echo "Listen 80"
+    if [ "$PORT" != "80" ]; then
+        echo "Listen ${PORT}"
+    fi
+} > /etc/apache2/ports.conf
+
+write_vhost() {
+    cat <<EOF
+<VirtualHost *:${1}>
+    DocumentRoot /var/www/html/public
+    <Directory /var/www/html/public>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+    ErrorLog \${APACHE_LOG_DIR}/error.log
+    CustomLog \${APACHE_LOG_DIR}/access.log combined
+</VirtualHost>
+EOF
+}
+
+{
+    write_vhost 80
+    if [ "$PORT" != "80" ]; then
+        write_vhost "$PORT"
+    fi
+} > /etc/apache2/sites-available/000-default.conf
+
+echo "Starting Apache on port ${PORT}..."
 exec "$@"
