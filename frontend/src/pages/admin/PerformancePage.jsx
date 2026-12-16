@@ -2,27 +2,13 @@ import { useState, useEffect, useCallback } from 'react'
 import * as XLSX from 'xlsx'
 import toast from 'react-hot-toast'
 import Avatar from '../../components/ui/Avatar'
-import StatsCard from '../../components/dashboard/StatsCard'
 import { getPerformance } from '../../api/dashboardApi'
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
-const rateBar = (rate) => (rate >= 80 ? 'bg-green-600' : rate >= 60 ? 'bg-amber-500' : 'bg-red-500')
 const rateText = (rate) => (rate >= 80 ? 'text-green-700' : rate >= 60 ? 'text-amber-700' : 'text-red-600')
 
 const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] || 0), 0)
-
-const Trend = ({ value }) => {
-  if (value === null || value === undefined || value === 0) {
-    return <span className="text-xs text-gray-300 tabular-nums">0%</span>
-  }
-  const up = value > 0
-  return (
-    <span className={`text-xs font-medium tabular-nums ${up ? 'text-green-700' : 'text-red-600'}`}>
-      {up ? '+' : ''}{value}%
-    </span>
-  )
-}
 
 const toYMD = (date) => {
   const d = new Date(date)
@@ -97,206 +83,172 @@ const EmptyState = ({ period, search }) => (
   </div>
 )
 
-const ScorecardsTab = ({ data, period, search, loading }) => {
+const resultTone = (result) => {
+  if (result === 'Overdue') return 'bg-red-50 text-red-600'
+  if (result === 'On time' || result === 'Completed') return 'bg-green-50 text-green-700'
+  if (result === 'Late') return 'bg-amber-50 text-amber-700'
+  if (result === 'In progress') return 'bg-blue-50 text-blue-700'
+  return 'bg-gray-100 text-gray-500'
+}
+
+const cleanTitle = (title) => String(title || '')
+  .replace(/^\[(Daily|Weekly|Monthly|Quarterly)\]\s*/i, '')
+  .replace(/^\d+\.\s*/, '')
+  .trim() || 'Task'
+
+const pendingCount = (row) => {
+  if (typeof row.pending === 'number') return row.pending
+  return (row.tasks || []).filter((task) => task.result === 'Not started' || task.result === 'In progress').length
+}
+
+const StaffDetail = ({ row, period, onExport, onClose }) => {
+  const tasks = row.tasks || []
+  const onTime = tasks.filter((task) => task.result === 'On time').length
+  const onTimeRate = row.total > 0 ? Math.round((onTime / row.total) * 100) : 0
+  const monthCounts = Array(12).fill(0)
+  tasks.forEach((task) => {
+    const month = Number(String(task.due_date || '').slice(5, 7)) - 1
+    if (month >= 0 && month < 12) monthCounts[month] += 1
+  })
+  const maxMonth = Math.max(1, ...monthCounts)
+  const overdueTitles = {}
+  tasks.filter((task) => task.result === 'Overdue').forEach((task) => {
+    const title = cleanTitle(task.title)
+    overdueTitles[title] = (overdueTitles[title] || 0) + 1
+  })
+  const topOverdue = Object.entries(overdueTitles).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  const recent = [...tasks].sort((a, b) => String(a.due_date || '').localeCompare(String(b.due_date || '')) || String(a.title || '').localeCompare(String(b.title || '')))
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-gray-900">Staff Performance Detail — {row.name}</p>
+        <button type="button" onClick={onClose} className="px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50">Back</button>
+      </div>
+      <div className="p-5 space-y-5">
+        <div className="flex items-center gap-3">
+          <Avatar name={row.name} src={row.avatar_url} size="lg" />
+          <div className="min-w-0">
+            <p className="font-semibold text-gray-900">{row.name}</p>
+            <p className="text-xs text-gray-500 truncate">{row.position || 'No position'}</p>
+            <p className="text-xs text-gray-400">Active period: {period || '—'}</p>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-gray-500">Performance summary</p>
+            <p className="text-xs text-gray-400">On-time completion</p>
+          </div>
+          <p className={`text-right text-lg font-semibold tabular-nums ${rateText(onTimeRate)}`}>{onTimeRate}%</p>
+          <div className="grid grid-cols-4 gap-2 mt-3">
+            {[
+              { label: 'Completed', value: row.completed, className: 'text-green-700' },
+              { label: 'Late', value: row.late, className: 'text-amber-600' },
+              { label: 'Overdue', value: row.overdue, className: 'text-red-600' },
+              { label: 'Pending', value: pendingCount(row), className: 'text-gray-700' },
+            ].map((item) => (
+              <div key={item.label} className="text-center">
+                <p className={`text-lg font-semibold tabular-nums ${item.className}`}>{item.value}</p>
+                <p className="text-[11px] text-gray-400">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-end gap-1 h-16">
+            {monthCounts.map((count, index) => (
+              <div key={months[index]} className="flex-1 flex flex-col items-center justify-end h-full">
+                <div className="w-full rounded-sm bg-indigo-500" style={{ height: `${Math.max(count ? 8 : 0, (count / maxMonth) * 100)}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-1 mt-1">
+            {months.map((label) => (
+              <span key={label} className="flex-1 text-center text-[9px] text-gray-400">{label}</span>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold text-gray-800 mb-2">Top overdue tasks</p>
+          {topOverdue.length === 0 ? (
+            <p className="text-xs text-gray-400">No overdue tasks in this period.</p>
+          ) : (
+            <div className="space-y-2">
+              {topOverdue.map(([title, count]) => (
+                <div key={title} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-gray-600 truncate">{title}</span>
+                  <span className="text-gray-900 font-medium tabular-nums">{count}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold text-gray-800 mb-2">Tasks ({recent.length})</p>
+          <div className="space-y-2">
+            {recent.length === 0 && <p className="text-xs text-gray-400">No tasks in this period.</p>}
+            {recent.map((task, index) => (
+              <div key={`${task.due_date}-${task.title}-${index}`} className="flex items-center justify-between gap-3">
+                <span className="text-sm text-gray-700">{cleanTitle(task.title)}</span>
+                <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${resultTone(task.result)}`}>{task.result}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button type="button" onClick={onExport} className="w-full px-2 py-2 text-xs font-medium rounded-lg bg-gray-900 text-white hover:bg-gray-800">Export Report</button>
+      </div>
+    </div>
+  )
+}
+
+const ScorecardsTab = ({ data, period, search, loading, onSelect }) => {
   if (loading) return <Loading />
   const rows = data.filter((row) => row.total > 0)
   if (!rows.length) return <EmptyState period={period} search={search} />
 
   return (
     <div>
-      <div className="flex items-center justify-between px-5 py-4">
+      <div className="flex items-center justify-between gap-3 px-5 py-4 flex-wrap">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">Staff scorecards</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Highest overdue first · {period}</p>
+          <h2 className="text-sm font-semibold text-gray-900">Staff</h2>
+          <p className="text-xs text-gray-400 mt-0.5">Click a name to see performance · {period}</p>
         </div>
         <span className="text-xs text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">{rows.length} staff</span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-gray-50 text-left text-xs font-medium text-gray-500 border-y border-gray-100">
-              <th className="px-5 py-3 font-medium">Staff</th>
-              <th className="px-4 py-3 font-medium">Position</th>
-              <th className="px-4 py-3 font-medium text-right">Tasks</th>
-              <th className="px-4 py-3 font-medium text-right">Completed</th>
-              <th className="px-4 py-3 font-medium text-right">Late</th>
-              <th className="px-4 py-3 font-medium text-right">Overdue</th>
-              <th className="px-4 py-3 font-medium">Completion</th>
-              <th className="px-5 py-3 font-medium text-right">Trend</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {rows.map((row) => (
-              <tr key={row.id} className="hover:bg-gray-50/70">
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={row.name} src={row.avatar_url} size="sm" />
-                    <span className="font-medium text-gray-900 whitespace-nowrap">{row.name}</span>
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{row.position || '—'}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-gray-800">{row.total}</td>
-                <td className={`px-4 py-3 text-right tabular-nums ${row.completed > 0 ? 'text-green-700 font-medium' : 'text-gray-400'}`}>
-                  {row.completed}
-                </td>
-                <td className={`px-4 py-3 text-right tabular-nums ${row.late > 0 ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
-                  {row.late}
-                </td>
-                <td className={`px-4 py-3 text-right tabular-nums ${row.overdue > 0 ? 'text-red-600 font-semibold' : 'text-gray-400'}`}>
-                  {row.overdue}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3 min-w-[140px]">
-                    <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                      <div className={`h-full rounded-full ${rateBar(row.rate)}`} style={{ width: `${row.rate}%` }} />
-                    </div>
-                    <span className={`w-10 text-right text-xs font-semibold tabular-nums ${rateText(row.rate)}`}>{row.rate}%</span>
-                  </div>
-                </td>
-                <td className="px-5 py-3 text-right">
-                  <Trend value={row.trend} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
-const MonthlyTrendsTab = ({ trends, staffList, title, subtitle, search, loading }) => {
-  if (loading) return <Loading />
-
-  const activeStaff = staffList.filter((staff) => trends.some((month) => month.staff[staff.id]?.total > 0))
-  if (!trends.length || !activeStaff.length) {
-    return <div className="p-5"><EmptyState period={subtitle} search={search} /></div>
-  }
-
-  return (
-    <div>
-      <div className="px-5 py-4">
-        <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
-        <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-gray-50 text-left text-xs font-medium text-gray-500 border-y border-gray-100">
-              <th className="px-5 py-3 font-medium">Staff</th>
-              {trends.map((month) => (
-                <th key={month.label} className="px-4 py-3 font-medium text-right whitespace-nowrap">{month.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-50">
-            {activeStaff.map((staff) => (
-              <tr key={staff.id} className="hover:bg-gray-50/70">
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={staff.name} src={staff.avatar_url} size="sm" />
-                    <span className="font-medium text-gray-900 whitespace-nowrap">{staff.name}</span>
-                  </div>
-                </td>
-                {trends.map((month) => {
-                  const rate = month.staff[staff.id]?.rate ?? null
-                  return (
-                    <td key={month.label} className="px-4 py-3 text-right tabular-nums">
-                      {rate === null ? (
-                        <span className="text-gray-300">—</span>
-                      ) : (
-                        <span className={`text-sm font-medium ${rateText(rate)}`}>{rate}%</span>
-                      )}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
-const TopPerformersTab = ({ data, period, search, loading }) => {
-  if (loading) return <Loading />
-
-  const ranked = data
-    .filter((row) => row.total > 0)
-    .sort((a, b) => b.rate - a.rate || a.overdue - b.overdue || a.name.localeCompare(b.name))
-
-  if (!ranked.length) return <EmptyState period={period} search={search} />
-
-  const average = Math.round(sum(ranked, 'rate') / ranked.length)
-
-  return (
-    <div className="p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-sm font-semibold text-gray-900">Ranking</h2>
-          <p className="text-xs text-gray-400 mt-0.5">By completion rate · {period}</p>
-        </div>
-      </div>
-      <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
-        {ranked.map((row, index) => (
-          <div key={row.id} className="flex items-center gap-4 px-4 py-3 bg-white">
-            <span className="w-6 text-sm font-semibold text-gray-400 tabular-nums">{index + 1}</span>
+      <div className="divide-y divide-gray-50 border-t border-gray-100">
+        {rows.map((row) => (
+          <button
+            key={row.id}
+            type="button"
+            onClick={() => onSelect(row.id)}
+            className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-gray-50"
+          >
             <Avatar name={row.name} src={row.avatar_url} size="sm" />
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-gray-900 truncate">{row.name}</p>
-              <p className="text-xs text-gray-400 truncate">{row.position || 'No position'}</p>
-            </div>
-            <div className="text-right flex-shrink-0">
-              <p className={`text-base font-semibold tabular-nums ${rateText(row.rate)}`}>{row.rate}%</p>
-              <p className="text-xs text-gray-400 tabular-nums">
-                {row.completed} of {row.total}
-                {row.overdue > 0 ? ` · ${row.overdue} overdue` : ''}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-3 gap-3 mt-4">
-        {[
-          { label: 'Average completion', value: `${average}%` },
-          { label: 'Highest rate', value: `${ranked[0].rate}%` },
-          { label: 'Staff ranked', value: ranked.length },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-3 text-center">
-            <p className="text-lg font-semibold text-gray-900 tabular-nums">{stat.value}</p>
-            <p className="text-xs text-gray-400 mt-0.5">{stat.label}</p>
-          </div>
+            <span className="font-medium text-gray-900">{row.name}</span>
+          </button>
         ))}
       </div>
     </div>
   )
-}
-
-const TABS = [
-  { id: 'scorecards', label: 'Scorecards' },
-  { id: 'trends', label: 'Trends' },
-  { id: 'ranking', label: 'Ranking' },
-]
-
-const TREND_COPY = {
-  day: ['Daily completion', 'Completion rate for each of the last 7 days'],
-  month: ['Monthly completion', 'Completion rate for each of the last 6 months'],
-  year: ['Yearly completion', 'Completion rate for each of the last 4 years'],
 }
 
 const PerformancePage = () => {
   const now = new Date()
-  const [activeTab, setActiveTab] = useState('scorecards')
   const [range, setRange] = useState('month')
   const [date, setDate] = useState(toYMD(now))
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [search, setSearch] = useState('')
+  const [positionQuery, setPositionQuery] = useState('')
+  const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [scorecards, setScorecards] = useState([])
-  const [monthlyTrends, setMonthlyTrends] = useState([])
-  const [staffList, setStaffList] = useState([])
   const [period, setPeriod] = useState('')
 
   const load = useCallback(() => {
@@ -305,8 +257,6 @@ const PerformancePage = () => {
       .then((res) => {
         const data = res.data.data
         setScorecards(data.scorecards || [])
-        setMonthlyTrends(data.monthly_trends || [])
-        setStaffList(data.staff_list || [])
         setPeriod(data.period || '')
       })
       .catch(() => toast.error('Failed to load performance data.'))
@@ -316,19 +266,21 @@ const PerformancePage = () => {
   useEffect(() => { load() }, [load])
 
   const query = search.trim().toLowerCase()
-  const matchesName = (name) => !query || String(name || '').toLowerCase().includes(query)
-  const visibleCards = scorecards.filter((row) => matchesName(row.name))
-  const visibleStaff = staffList.filter((staff) => matchesName(staff.name))
+  const matchesName = (row) => {
+    const position = positionQuery.trim().toLowerCase()
+    if (position && !String(row.position || '').toLowerCase().includes(position)) return false
+    if (!query) return true
+    return [row.name, row.position, row.store_name].some((value) => String(value || '').toLowerCase().includes(query))
+  }
+  const visibleCards = scorecards.filter(matchesName)
   const active = visibleCards.filter((row) => row.total > 0)
   const taskTotal = sum(active, 'total')
   const completedTotal = sum(active, 'completed')
   const lateTotal = sum(active, 'late')
   const overdueTotal = sum(active, 'overdue')
   const completionRate = taskTotal > 0 ? Math.round((completedTotal / taskTotal) * 100) : 0
-  const ranked = [...active].sort((a, b) => b.overdue - a.overdue || a.name.localeCompare(b.name))
-  const scope = range === 'day' ? 'this day' : range === 'year' ? 'this year' : 'this month'
-  const [trendTitle, trendSubtitle] = TREND_COPY[range]
-
+  const ranked = [...active].sort((a, b) => a.name.localeCompare(b.name))
+  const selected = ranked.find((row) => row.id === selectedId) || null
   const exportExcel = () => {
     const summary = [{
       Period: period || `${MONTHS[month - 1]} ${year}`,
@@ -428,8 +380,15 @@ const PerformancePage = () => {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search staff…"
-            className={`${fieldCls} w-44`}
+            placeholder="Search staff"
+            className={`${fieldCls} w-48`}
+          />
+          <input
+            type="search"
+            value={positionQuery}
+            onChange={(e) => setPositionQuery(e.target.value)}
+            placeholder="Search by position"
+            className={`${fieldCls} w-48`}
           />
           <button
             type="button"
@@ -448,74 +407,40 @@ const PerformancePage = () => {
             Export Excel
           </button>
         </div>
-        <div className="lg:w-64">
-          <div className="flex items-center justify-between mb-1.5">
-            <p className="text-xs font-medium text-gray-500">Completion</p>
-            <p className="text-sm font-semibold text-gray-900 tabular-nums">{completionRate}%</p>
-          </div>
-          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
-            <div className="h-full bg-gray-900 rounded-full" style={{ width: `${completionRate}%` }} />
-          </div>
-          <p className="text-xs text-gray-400 mt-1.5 tabular-nums">
-            {completedTotal.toLocaleString()} of {taskTotal.toLocaleString()} tasks {scope}
-          </p>
+      </div>
+
+      {selected ? (
+        <StaffDetail
+          row={selected}
+          period={period}
+          onClose={() => setSelectedId(null)}
+          onExport={() => {
+            const workbook = XLSX.utils.book_new()
+            const sheet = XLSX.utils.aoa_to_sheet([
+              ['Staff', selected.name],
+              ['Position', selected.position || ''],
+              ['Period', period || ''],
+              ['Tasks', selected.total],
+              ['Completed', selected.completed],
+              ['Late', selected.late],
+              ['Overdue', selected.overdue],
+              ['Pending', pendingCount(selected)],
+              ['Completion', `${selected.rate}%`],
+              [],
+              ['Task', 'Status', 'Priority', 'Due date', 'Completed at', 'Result'],
+              ...(selected.tasks || []).map((task) => [task.title || '', task.status || '', task.priority || '', task.due_date || '', task.completed_at || '', task.result || '']),
+            ])
+            sheet['!cols'] = [{ wch: 48 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 14 }]
+            const name = String(selected.name || 'Staff').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)
+            XLSX.utils.book_append_sheet(workbook, sheet, name || 'Staff')
+            XLSX.writeFile(workbook, `performance_${name.replace(/\s+/g, '-')}.xlsx`)
+          }}
+        />
+      ) : (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+          <ScorecardsTab data={ranked} period={period} search={query} loading={loading} onSelect={setSelectedId} />
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatsCard title="Tasks" value={taskTotal.toLocaleString()} color="blue" icon={
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          </svg>
-        } />
-        <StatsCard title="Completed" value={completedTotal.toLocaleString()} color="green" icon={
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        } />
-        <StatsCard title="Late" value={lateTotal.toLocaleString()} color="yellow" icon={
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        } />
-        <StatsCard title="Overdue" value={overdueTotal.toLocaleString()} color="red" icon={
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-          </svg>
-        } />
-      </div>
-
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="flex border-b border-gray-100 overflow-x-auto">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-5 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === tab.id
-                  ? 'text-gray-900 border-gray-900'
-                  : 'text-gray-500 border-transparent hover:text-gray-700'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {activeTab === 'scorecards' && <ScorecardsTab data={ranked} period={period} search={query} loading={loading} />}
-        {activeTab === 'trends' && (
-          <MonthlyTrendsTab
-            trends={monthlyTrends}
-            staffList={visibleStaff}
-            title={trendTitle}
-            subtitle={trendSubtitle}
-            search={query}
-            loading={loading}
-          />
-        )}
-        {activeTab === 'ranking' && <TopPerformersTab data={visibleCards} period={period} search={query} loading={loading} />}
-      </div>
+      )}
     </div>
   )
 }

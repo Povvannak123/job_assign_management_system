@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 
 const ADMIN_CONTACT = {
   email: 'admin@luckysupermarket.com',
-  phone: '+66 81-234-5678',
+  phone: '+855 023-001-002',
 }
 
 const LoginPage = () => {

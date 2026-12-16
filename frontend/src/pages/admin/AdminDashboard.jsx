@@ -53,10 +53,18 @@ const AdminDashboard = () => {
     return () => { cancelled = true }
   }, [date])
 
+  const today = toYMD(new Date())
+
+  useEffect(() => {
+    if (date > today) setDate(today)
+  }, [date, today])
+
   const shiftDate = (days) => {
     const next = new Date(`${date}T00:00:00`)
     next.setDate(next.getDate() + days)
-    setDate(toYMD(next))
+    const ymd = toYMD(next)
+    if (ymd > today) return
+    setDate(ymd)
   }
 
   const detailTasks = useMemo(() => {
@@ -94,7 +102,7 @@ const AdminDashboard = () => {
   )
 
   const dateStr = formatLong(data?.date || date)
-  const isToday = (data?.date || date) === toYMD(new Date())
+  const isToday = (data?.date || date) === today
   const todayCount = data?.today_tasks?.length ?? 0
 
   const completionRate = data?.total_tasks > 0
@@ -113,13 +121,14 @@ const AdminDashboard = () => {
           <button type="button" onClick={() => shiftDate(-1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Prev</button>
           <input
             type="date"
-            value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
+            value={date > today ? today : date}
+            max={today}
+            onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)}
             className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-gray-300"
           />
-          <button type="button" onClick={() => shiftDate(1)} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Next</button>
+          <button type="button" onClick={() => shiftDate(1)} disabled={date >= today} className="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40">Next</button>
           {!isToday && (
-            <button type="button" onClick={() => setDate(toYMD(new Date()))} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
+            <button type="button" onClick={() => setDate(today)} className="px-3 py-2 text-sm rounded-lg bg-gray-900 text-white hover:bg-gray-800">Today</button>
           )}
         </div>
         <div className="sm:w-64">
