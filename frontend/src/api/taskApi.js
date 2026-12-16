@@ -22,11 +22,11 @@ export const updateMyTaskStatus = (id, status) =>
   api.put(`/my-tasks/${id}/status`, { status })
 export const completeMyTask = (id, formData) =>
   api.post(`/my-tasks/${id}/complete`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: { 'Content-Type': undefined },
   })
 export const addComment = (id, formData) =>
   api.post(`/my-tasks/${id}/comment`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: { 'Content-Type': undefined },
   })
 
 // ── Daily Auto-Assign ─────────────────────────────────────────────────────────

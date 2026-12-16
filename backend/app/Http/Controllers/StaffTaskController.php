@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Notifications\TaskCompletedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class StaffTaskController extends Controller
 {
@@ -73,7 +72,7 @@ class StaffTaskController extends Controller
     {
         $request->validate([
             'comment'     => 'nullable|string|max:2000',
-            'photo_proof' => 'nullable|file|mimes:jpg,jpeg,png|max:5120',
+            'photo_proof' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $task = Task::where('id', $id)
@@ -90,27 +89,32 @@ class StaffTaskController extends Controller
         $commentText = trim((string) $request->input('comment', ''));
         $commentText = $commentText === '' ? null : $commentText;
 
-        $photoPath = null;
-        if ($request->hasFile('photo_proof')) {
-            $file = $request->file('photo_proof');
-            $safe = preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName());
-            $filename = time() . '_' . $safe;
-            $photoPath = $file->storeAs('task-proofs', $filename, 'public');
+        $uploadError = $_FILES['photo_proof']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($uploadError !== UPLOAD_ERR_NO_FILE && $uploadError !== UPLOAD_ERR_OK) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The photo could not be uploaded. Use a JPG or PNG under 5MB.',
+            ], 422);
         }
 
-        if ($commentText === null && $photoPath === null) {
+        $photo = $request->hasFile('photo_proof')
+            ? TaskComment::attributesFromUpload($request->file('photo_proof'))
+            : [];
+
+        if ($commentText === null && $photo === []) {
             return response()->json([
                 'success' => false,
                 'message' => 'Add a comment or a photo.',
             ], 422);
         }
 
-        DB::transaction(function () use ($request, $task, $photoPath, $commentText) {
-            TaskComment::create([
-                'task_id'     => $task->id,
-                'user_id'     => $request->user()->id,
-                'comment'     => $commentText,
-                'photo_proof' => $photoPath,
+        $comment = null;
+        DB::transaction(function () use ($request, $task, $photo, $commentText, &$comment) {
+            $comment = TaskComment::create([
+                'task_id' => $task->id,
+                'user_id' => $request->user()->id,
+                'comment' => $commentText,
+                ...$photo,
             ]);
 
             $task->update([
@@ -122,7 +126,7 @@ class StaffTaskController extends Controller
         $notified = false;
         if ($task->wasAddedToday()) {
             $title = preg_replace('/^\[[A-Za-z]+\]\s*\d+\.\s*/', '', $task->title) ?: $task->title;
-            $photoUrl = $photoPath ? Storage::url($photoPath) : null;
+            $photoUrl = $comment?->photo_proof;
             $staffName = $request->user()->name;
 
             User::where('role', UserRole::ADMIN)

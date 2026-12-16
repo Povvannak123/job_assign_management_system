@@ -5,6 +5,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PerformanceController;
+use App\Http\Controllers\ProofController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffTaskController;
 use App\Http\Controllers\TaskController;
@@ -16,6 +17,7 @@ Route::prefix('v1')->group(function () {
 
     // Public routes
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::get('/proofs/{token}', [ProofController::class, 'show']);
 
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {

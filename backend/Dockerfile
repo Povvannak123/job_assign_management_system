@@ -18,7 +18,8 @@ RUN apt-get update && apt-get install -y \
         mbstring \
         opcache \
     && a2enmod rewrite \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && printf 'upload_max_filesize=8M\npost_max_size=12M\n' > /usr/local/etc/php/conf.d/uploads.ini
 
 # Install Composer. The composer:2 image on this machine extracts /usr/bin/composer
 # as a 0-byte file, so install the phar directly instead of copying it.
